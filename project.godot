@@ -16,5 +16,10 @@ window/size/mode=0
 [physics]
 common/physics_ticks_per_second=60
 
+[autoload]
+
+GameState="*res://Scripts/Systems/GameState.cs"
+SceneManager="*res://Scripts/Systems/SceneManager.cs"
+
 [rendering]
 renderer/rendering_method="forward_plus"
