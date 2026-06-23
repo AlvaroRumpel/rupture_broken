@@ -1,0 +1,123 @@
+# Roadmap: rupture_broken
+
+## Overview
+
+RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos Guri. Engine-first: validar sistema Guri funcionando digitalmente antes de investir em história ou conteúdo narrativo. Meta: demo jogável com criação de personagem, mapa isométrico, e combate turn-based fiel ao sistema de mesa.
+
+## Phases
+
+- [ ] **Phase 1: Foundation** - Setup Godot 4, estrutura de cenas, arquitetura base
+- [ ] **Phase 2: Sistema de Personagem** - Ficha Guri: atributos, raças, classes, perícias, HP, Defesa
+- [ ] **Phase 3: Criação de Personagem UI** - Tela de criação com regras Guri
+- [ ] **Phase 4: Mapa Isométrico** - Exploração, movimento, câmera, tiles
+- [ ] **Phase 5: Sistema de Combate** - Iniciativa, turnos, ataque d20, HP, defesa, críticos
+- [ ] **Phase 6: Habilidades e Poderes** - Poderes raciais + habilidades de classe no combate
+- [ ] **Phase 7: Inimigos e AI** - AI básica, stats Guri, encontros
+- [ ] **Phase 8: Demo Jogável** - Arena completa com sistema funcionando, build exportável
+
+## Phase Details
+
+### Phase 1: Foundation
+**Goal**: Projeto Godot 4 configurado, estrutura de cenas definida, arquitetura base estabelecida.
+**Depends on**: Nothing
+**Requirements**: [SETUP-01, SETUP-02, SETUP-03]
+**Success Criteria** (what must be TRUE):
+  1. Godot 4 abre o projeto sem erros de configuração
+  2. Cena principal carrega com TileMap isométrico placeholder visível
+  3. Singletons base (GameState, DiceRoller) instanciam sem erros
+  4. Estrutura de pastas GDScript estabelecida e commitada
+**Plans**: 3 plans
+  - [ ] 01-01-PLAN.md — Projeto Godot, estrutura de pastas, project.godot (resolucao/FPS)
+  - [ ] 01-02-PLAN.md — Singletons (DiceRoller POCO, GameState, SceneManager) + projeto de testes xUnit
+  - [ ] 01-03-PLAN.md — Cenas Main/WorldScene, TileMapLayer isometrico, Camera2D, movimento WASD
+
+### Phase 2: Sistema de Personagem
+**Goal**: Ficha Guri implementada em código — atributos, raças, classes, perícias, HP, Defesa, poderes.
+**Depends on**: Phase 1
+**Requirements**: [CHAR-01, CHAR-02, CHAR-03, CHAR-04, DICE-01]
+**Success Criteria** (what must be TRUE):
+  1. `Character` resource criado com raça/classe/atributos retorna HP e Defesa corretos
+  2. Cada poder racial instanciável (Determinação Humana, Reflexo Élfico, Corpo de Pedra, Fúria Orc)
+  3. Cada habilidade de classe instanciável (Golpe Poderoso, Ataque Oportunista, Magia Arcana, Cura Sagrada)
+  4. DiceRoller rola d4/d6/d8/d10/d20 + vantagem/desvantagem com resultado correto
+**Plans**: TBD
+
+### Phase 3: Criação de Personagem UI
+**Goal**: Jogador completa criação de personagem via UI antes de entrar no jogo.
+**Depends on**: Phase 2
+**Requirements**: [CHAR-01, CHAR-02, CHAR-03, CHAR-04]
+**Success Criteria** (what must be TRUE):
+  1. Fluxo completo (raça → classe → atributos → perícias → confirmar) sem crashes
+  2. HP e Defesa exibidos corretamente em tempo real
+  3. UI bloqueia criação de personagem inválido (exceder pontos, violar min/max)
+  4. Personagem criado passa corretamente para o estado do jogo
+**Plans**: TBD
+
+### Phase 4: Mapa Isométrico
+**Goal**: Personagem se move em mapa 2D isométrico pixel art com câmera e colisão.
+**Depends on**: Phase 1
+**Requirements**: [MAP-01, MAP-02]
+**Success Criteria** (what must be TRUE):
+  1. Personagem se move por input sem atravessar obstáculos
+  2. Câmera segue personagem suavemente com zoom correto
+  3. Visual isométrico renderiza sem distorção
+  4. Zona de trigger de combate detecta entrada do personagem
+**Plans**: TBD
+
+### Phase 5: Sistema de Combate
+**Goal**: Combate turn-based completo fiel ao sistema Guri com log de rolagens visível.
+**Depends on**: Phase 2, Phase 4
+**Requirements**: [COMBAT-01, COMBAT-02, DICE-01, DICE-02, REST-01]
+**Success Criteria** (what must be TRUE):
+  1. Iniciativa calculada corretamente (1d20+Agilidade), ordem resolvida
+  2. Ataque rola 1d20+atributo vs Defesa, acerto/miss calculado corretamente
+  3. Crítico (20 natural) dobra dano; falha crítica (1 natural) dispara efeito negativo
+  4. Log exibe cada rolagem com contexto ("🎲 1d20+2=17 vs Def 12 → Acerto")
+  5. Descanso curto recupera 1d6 HP; descanso longo recupera HP total
+**Plans**: TBD
+
+### Phase 6: Habilidades e Poderes
+**Goal**: Todos os 8 poderes (4 raciais + 4 de classe) funcionam no combate com cooldowns corretos.
+**Depends on**: Phase 5
+**Requirements**: [CLASS-01, CLASS-02, CLASS-03, CLASS-04, RACE-01, RACE-02, RACE-03, RACE-04]
+**Success Criteria** (what must be TRUE):
+  1. Cada poder racial ativa e aplica efeito correto (ex: Corpo de Pedra reduz 1d4+1 dano)
+  2. Cada habilidade de classe ativa e aplica efeito correto (ex: Golpe Poderoso +3 dano)
+  3. Cooldowns por combate resetam entre combates; por descanso longo resetam no descanso
+  4. UI exibe estado de disponibilidade de cada poder (disponível / usado)
+**Plans**: TBD
+
+### Phase 7: Inimigos e AI
+**Goal**: 4 tiers de inimigo com stats Guri e AI básica atacam no turno deles.
+**Depends on**: Phase 5
+**Requirements**: [ENEMY-01, ENEMY-02]
+**Success Criteria** (what must be TRUE):
+  1. Fraco/Médio/Forte/Chefe têm stats corretos (Defesa, HP, dano por tier)
+  2. AI move inimigo para perto do jogador e ataca no turno
+  3. Inimigo morre quando HP ≤ 0, removido do combate
+  4. Combate com 2-3 inimigos resolve sem travar ou crashar
+**Plans**: TBD
+
+### Phase 8: Demo Jogável
+**Goal**: Demo completo jogável do início ao fim — criar personagem, explorar, combater, vencer/perder.
+**Depends on**: Phase 6, Phase 7
+**Requirements**: [SETUP-01, SETUP-02, SETUP-03, CHAR-01, CHAR-02, CHAR-03, CHAR-04, DICE-01, DICE-02, MAP-01, MAP-02, COMBAT-01, COMBAT-02, CLASS-01, CLASS-02, CLASS-03, CLASS-04, RACE-01, RACE-02, RACE-03, RACE-04, ENEMY-01, ENEMY-02, REST-01]
+**Success Criteria** (what must be TRUE):
+  1. Alguém sem contexto completa o fluxo do início ao fim sem instrução
+  2. Nenhuma regra do sistema Guri violada (verificado contra vault)
+  3. Build desktop (Windows) roda fora do Godot editor
+  4. Arena com 2-3 inimigos configurados e funcionando
+**Plans**: TBD
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Foundation | 0/3 | Not started | - |
+| 2. Sistema de Personagem | 0/TBD | Not started | - |
+| 3. Criação de Personagem UI | 0/TBD | Not started | - |
+| 4. Mapa Isométrico | 0/TBD | Not started | - |
+| 5. Sistema de Combate | 0/TBD | Not started | - |
+| 6. Habilidades e Poderes | 0/TBD | Not started | - |
+| 7. Inimigos e AI | 0/TBD | Not started | - |
+| 8. Demo Jogável | 0/TBD | Not started | - |
