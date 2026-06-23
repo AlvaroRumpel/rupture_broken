@@ -1,0 +1,13 @@
+<Project Sdk="Godot.NET.Sdk/4.4.0">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <RootNamespace>RuptureBroken</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Projeto de testes xUnit usa Microsoft.NET.Sdk separado (Plan 02). -->
+    <!-- Excluir pasta Tests/ do glob do projeto Godot para evitar dupla compilacao (RESEARCH Pitfall 6). -->
+    <Compile Remove="Tests/**/*.cs" />
+  </ItemGroup>
+</Project>
