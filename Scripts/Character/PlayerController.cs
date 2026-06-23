@@ -9,6 +9,9 @@ public partial class PlayerController : CharacterBody2D
 
     public override void _Ready()
     {
+        var sprite = GetNode<Sprite2D>("Sprite2D");
+        sprite.Texture = RuptureBroken.Systems.PlaceholderAssets.CreateSolidColorTexture(32, 32, new Color(0.2f, 0.6f, 1.0f));
+
         if (Camera != null)
         {
             Camera.PositionSmoothingEnabled = true;
