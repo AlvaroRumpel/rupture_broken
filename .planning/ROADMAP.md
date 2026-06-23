@@ -29,7 +29,7 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 **Plans**: 3 plans
   - [x] 01-01-PLAN.md — Projeto Godot, estrutura de pastas, project.godot (resolucao/FPS)
   - [x] 01-02-PLAN.md — Singletons (DiceRoller POCO, GameState, SceneManager) + projeto de testes xUnit
-  - [ ] 01-03-PLAN.md — Cenas Main/WorldScene, TileMapLayer isometrico, Camera2D, movimento WASD
+  - [x] 01-03-PLAN.md — Cenas Main/WorldScene, TileMapLayer isometrico, Camera2D, movimento WASD
 
 ### Phase 2: Sistema de Personagem
 **Goal**: Ficha Guri implementada em código — atributos, raças, classes, perícias, HP, Defesa, poderes.
