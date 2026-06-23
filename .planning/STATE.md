@@ -34,7 +34,7 @@ Phase 8 Demo Jogável      [ ] Pending
 
 ## Active Work
 
-Phase 1 Foundation — CONTEXT.md capturado. Próximo: `/gsd-plan-phase 1`.
+Phase 2 Sistema de Personagem — CONTEXT.md capturado. Próximo: `/gsd-plan-phase 2`.
 
 ## Decisions Log
 
