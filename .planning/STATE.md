@@ -34,7 +34,7 @@ Phase 8 Demo Jogável      [ ] Pending
 
 ## Active Work
 
-Phase 2 Sistema de Personagem — CONTEXT.md capturado. Próximo: `/gsd-plan-phase 2`.
+Phase 3 Criação de Personagem UI — CONTEXT.md capturado. Próximo: `/gsd-plan-phase 3`.
 
 ## Decisions Log
 
