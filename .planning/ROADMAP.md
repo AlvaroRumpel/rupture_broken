@@ -40,7 +40,13 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   2. Cada poder racial instanciável (Determinação Humana, Reflexo Élfico, Corpo de Pedra, Fúria Orc)
   3. Cada habilidade de classe instanciável (Golpe Poderoso, Ataque Oportunista, Magia Arcana, Cura Sagrada)
   4. DiceRoller rola d4/d6/d8/d10/d20 + vantagem/desvantagem com resultado correto
-**Plans**: TBD
+**Plans**: 6 plans
+  - [ ] 02-01-PLAN.md — Wave 0: stubs de teste xUnit (CharacterData, RulesEngine, Ability metadata, DiceRoller Roll(0)) + Compile Include no csproj
+  - [ ] 02-02-PLAN.md — Wave 1: namespace Abilities — interfaces + 8 poderes (4 raciais + 4 de classe), metadados-only
+  - [ ] 02-03-PLAN.md — Wave 1: primitivos POCO (AttributeType, EquipmentItem, SkillDefinition, SkillCatalog) + fix DiceRoller.Roll(0)
+  - [ ] 02-04-PLAN.md — Wave 2: CharacterData (validação de atributos) + RaceData + ClassData
+  - [ ] 02-05-PLAN.md — Wave 3: RulesEngine estático (HP, Defesa, modificador, perícias)
+  - [ ] 02-06-PLAN.md — Wave 3: CharacterResource (wrapper Godot) + CombatState + GameState expandido (checkpoint)
 
 ### Phase 3: Criação de Personagem UI
 **Goal**: Jogador completa criação de personagem via UI antes de entrar no jogo.
@@ -114,7 +120,7 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 0/3 | Not started | - |
-| 2. Sistema de Personagem | 0/TBD | Not started | - |
+| 2. Sistema de Personagem | 0/6 | Not started | - |
 | 3. Criação de Personagem UI | 0/TBD | Not started | - |
 | 4. Mapa Isométrico | 0/TBD | Not started | - |
 | 5. Sistema de Combate | 0/TBD | Not started | - |
