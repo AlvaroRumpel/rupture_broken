@@ -21,12 +21,12 @@ O sistema Guri funcionando digitalmente: criar personagem (raça + classe + atri
 - [x] CharacterData POCO com validação de atributos [-1..+3], soma=5, Name não-vazio (Validado em Phase 02: sistema-de-personagem)
 - [x] RulesEngine estático: MaxHp=10+Vigor, Defense=10+armor+shield, GetAttributeModifier, HasSkill, SkillBonus (Validado em Phase 02: sistema-de-personagem)
 - [x] CharacterResource (partial : Resource [GlobalClass]) + CombatState + GameState com Save/Load — domínio conectado à engine (Validado em Phase 02: sistema-de-personagem)
+- [x] Exploração isométrica: personagem se move em mapa 2D isométrico pixel art com câmera, colisão e trigger de combate (Validado em Phase 04: mapa-isom-trico)
 
 ### Active
 
 - [ ] Criação de personagem: escolher raça (Humano/Elfo/Anão/Orc), classe (Guerreiro/Ladino/Mago/Clérigo), distribuir 5 pontos de atributo, selecionar perícias
 - [ ] Sistema de dados: rolagens d4, d6, d8, d10, d20 com resultados visíveis
-- [ ] Exploração isométrica: personagem se move em mapa 2D isométrico pixel art
 - [ ] Combate turn-based: iniciativa (1d20+Agilidade), movimento + ação por turno, ataque (1d20+atributo vs Defesa), HP, condições básicas
 - [ ] Habilidades de classe no combate: Golpe Poderoso, Ataque Oportunista, Magia Arcana, Cura Sagrada
 - [ ] Poderes raciais no combate: Determinação Humana, Reflexo Élfico, Corpo de Pedra, Fúria Orc
@@ -94,4 +94,4 @@ Este documento evolui em transições de fase e marcos de milestone.
 4. Atualizar Context com estado atual
 
 ---
-*Last updated: 2026-06-23 — Phase 02 sistema-de-personagem complete*
+*Last updated: 2026-06-24 — Phase 04 mapa-isom-trico complete*
