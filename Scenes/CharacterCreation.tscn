@@ -1,0 +1,170 @@
+[gd_scene load_steps=2 format=3 uid="uid://char_creation"]
+
+[ext_resource type="Script" path="res://Scripts/UI/CharacterCreationUI.cs" id="1_char_creation_script"]
+
+[node name="CharacterCreation" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_char_creation_script")
+
+[node name="Header" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_right = 300.0
+offset_top = 10.0
+offset_bottom = 40.0
+grow_horizontal = 2
+text = "Passo 1 de 6: Raça"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 20
+
+[node name="StepContainer" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+offset_top = 50.0
+offset_bottom = -60.0
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="Step1" type="VBoxContainer" parent="StepContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RaceList" type="VBoxContainer" parent="StepContainer/Step1"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RaceDesc" type="Label" parent="StepContainer/Step1"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+
+[node name="RacePreview" type="TextureRect" parent="StepContainer/Step1"]
+layout_mode = 2
+custom_minimum_size = Vector2(64, 64)
+expand_mode = 0
+stretch_mode = 5
+
+[node name="Step2" type="VBoxContainer" parent="StepContainer"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 10
+
+[node name="ClassList" type="VBoxContainer" parent="StepContainer/Step2"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ClassDesc" type="Label" parent="StepContainer/Step2"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+
+[node name="Step3" type="VBoxContainer" parent="StepContainer"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 10
+
+[node name="AttrRows" type="VBoxContainer" parent="StepContainer/Step3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PointsLabel" type="Label" parent="StepContainer/Step3"]
+layout_mode = 2
+text = "Pontos restantes: 5"
+
+[node name="PreviewHP" type="Label" parent="StepContainer/Step3"]
+layout_mode = 2
+text = "HP: 10"
+
+[node name="PreviewDef" type="Label" parent="StepContainer/Step3"]
+layout_mode = 2
+text = "Defesa: 10"
+
+[node name="Step4" type="VBoxContainer" parent="StepContainer"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 8
+
+[node name="SkillHeader" type="Label" parent="StepContainer/Step4"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+
+[node name="HistoryCountLabel" type="Label" parent="StepContainer/Step4"]
+layout_mode = 2
+text = "História: 0 / 2 escolhidas"
+
+[node name="SkillRows" type="VBoxContainer" parent="StepContainer/Step4"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Step5" type="VBoxContainer" parent="StepContainer"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 10
+
+[node name="NameLabel" type="Label" parent="StepContainer/Step5"]
+layout_mode = 2
+text = "Nome do personagem:"
+
+[node name="NameEdit" type="LineEdit" parent="StepContainer/Step5"]
+layout_mode = 2
+placeholder_text = "Digite o nome..."
+max_length = 20
+
+[node name="Step6" type="VBoxContainer" parent="StepContainer"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 10
+size_flags_vertical = 3
+
+[node name="ResumoScroll" type="ScrollContainer" parent="StepContainer/Step6"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ResumoText" type="RichTextLabel" parent="StepContainer/Step6/ResumoScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+text = ""
+
+[node name="Footer" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -80.0
+offset_bottom = -50.0
+grow_vertical = 0
+grow_horizontal = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="BtnVoltar" type="Button" parent="Footer"]
+layout_mode = 2
+text = "Voltar"
+custom_minimum_size = Vector2(160, 55)
+
+[node name="BtnProximo" type="Button" parent="Footer"]
+layout_mode = 2
+text = "Próximo"
+custom_minimum_size = Vector2(160, 55)
+disabled = true

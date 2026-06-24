@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using RuptureBroken.Systems;
 
 namespace RuptureBroken.Character;
@@ -24,6 +25,7 @@ public class CharacterCreationFlow
     private EquipmentItem? _shield;
 
     private readonly List<SkillDefinition> _pendingSkills = new();
+    private readonly List<SkillDefinition> _historySkills = new();
 
     // ── Propriedades públicas de leitura ────────────────────────────────────
 
@@ -31,6 +33,8 @@ public class CharacterCreationFlow
     public ClassData? SelectedClass => _class;
     public string PendingName => _name;
     public IReadOnlyList<SkillDefinition> PendingSkills => _pendingSkills;
+    public IReadOnlyList<SkillDefinition> HistorySkills => _historySkills;
+    public int HistorySkillsRemaining => 2 - _historySkills.Count;
 
     /// <summary>
     /// Pontos restantes para distribuir (total fixo = 5).
@@ -66,6 +70,7 @@ public class CharacterCreationFlow
         _pendingSkills.Clear();
         // Usar instâncias originais de ClassData.AvailableSkills (Pitfall 5 — não criar com new)
         _pendingSkills.AddRange(cls.AvailableSkills);
+        _historySkills.Clear(); // trocar de classe reseta escolhas de história
     }
 
     // ── Distribuição de pontos ──────────────────────────────────────────────
@@ -88,6 +93,34 @@ public class CharacterCreationFlow
         return true;
     }
 
+    // ── Perícias de história ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Alterna seleção de perícia de história. Retorna false se for perícia de classe
+    /// ou se já tiver 2 selecionadas (e não for deselecionar).
+    /// </summary>
+    public bool TryToggleHistorySkill(SkillDefinition skill)
+    {
+        if (IsClassSkill(skill)) return false;
+
+        if (_historySkills.Any(s => s.Name == skill.Name))
+        {
+            _historySkills.RemoveAll(s => s.Name == skill.Name);
+            return true;
+        }
+
+        if (_historySkills.Count >= 2) return false;
+
+        _historySkills.Add(skill);
+        return true;
+    }
+
+    public bool IsHistorySkillSelected(SkillDefinition skill) =>
+        _historySkills.Any(s => s.Name == skill.Name);
+
+    public bool IsClassSkill(SkillDefinition skill) =>
+        _pendingSkills.Any(s => s.Name == skill.Name);
+
     // ── Nome do personagem ──────────────────────────────────────────────────
 
     public void SetName(string name)
@@ -106,7 +139,7 @@ public class CharacterCreationFlow
         1 => _race != null,
         2 => _class != null,
         3 => PointsRemaining == 0,
-        4 => true,
+        4 => _historySkills.Count == 2,
         5 => !string.IsNullOrWhiteSpace(_name),
         6 => true,
         _ => false
@@ -151,6 +184,7 @@ public class CharacterCreationFlow
         cd.Armor  = _armor;
         cd.Shield = _shield;
         cd.SelectedSkills.AddRange(_pendingSkills);
+        cd.SelectedSkills.AddRange(_historySkills);
         return cd;
     }
 
