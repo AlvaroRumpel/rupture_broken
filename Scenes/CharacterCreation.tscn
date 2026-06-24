@@ -96,23 +96,18 @@ text = "Defesa: 10"
 [node name="Step4" type="VBoxContainer" parent="StepContainer"]
 layout_mode = 2
 visible = false
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="SkillsLabel" type="Label" parent="StepContainer/Step4"]
+[node name="SkillHeader" type="Label" parent="StepContainer/Step4"]
 layout_mode = 2
 text = ""
 autowrap_mode = 3
 
-[node name="HistoryHeader" type="Label" parent="StepContainer/Step4"]
-layout_mode = 2
-text = "Escolha 2 perícias da história do personagem:"
-theme_override_font_sizes/font_size = 14
-
 [node name="HistoryCountLabel" type="Label" parent="StepContainer/Step4"]
 layout_mode = 2
-text = "Selecionadas: 0 / 2"
+text = "História: 0 / 2 escolhidas"
 
-[node name="HistorySkillList" type="VBoxContainer" parent="StepContainer/Step4"]
+[node name="SkillRows" type="VBoxContainer" parent="StepContainer/Step4"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
@@ -134,11 +129,18 @@ max_length = 20
 layout_mode = 2
 visible = false
 theme_override_constants/separation = 10
+size_flags_vertical = 3
 
-[node name="ResumoLabel" type="Label" parent="StepContainer/Step6"]
+[node name="ResumoScroll" type="ScrollContainer" parent="StepContainer/Step6"]
 layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ResumoText" type="RichTextLabel" parent="StepContainer/Step6/ResumoScroll"]
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
 text = ""
-autowrap_mode = 3
 
 [node name="Footer" type="HBoxContainer" parent="."]
 layout_mode = 1

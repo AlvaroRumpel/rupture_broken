@@ -43,14 +43,14 @@ public partial class CharacterCreationUI : Control
     private readonly Button[] _attrMinusBtns = new Button[5];
     private readonly Button[] _attrPlusBtns  = new Button[5];
 
-    private Label?    _skillsLabel      = null;
-    private Label?    _historyCountLabel = null;
-    private VBoxContainer? _historySkillList = null;
-    private readonly List<Button> _historySkillBtns = new();
+    private Label?         _skillHeader       = null;
+    private Label?         _historyCountLabel = null;
+    private VBoxContainer? _skillRows         = null;
+    private readonly List<HBoxContainer> _skillRowNodes = new();
 
-    private LineEdit? _nameEdit     = null;
+    private LineEdit? _nameEdit = null;
 
-    private Label?    _resumoLabel  = null;
+    private RichTextLabel? _resumoText = null;
 
     // ── _Ready ──────────────────────────────────────────────────────────────
 
@@ -73,11 +73,11 @@ public partial class CharacterCreationUI : Control
         _previewHP   = GetNode<Label>("StepContainer/Step3/PreviewHP");
         _previewDef  = GetNode<Label>("StepContainer/Step3/PreviewDef");
 
-        _skillsLabel       = GetNode<Label>("StepContainer/Step4/SkillsLabel");
+        _skillHeader       = GetNode<Label>("StepContainer/Step4/SkillHeader");
         _historyCountLabel = GetNode<Label>("StepContainer/Step4/HistoryCountLabel");
-        _historySkillList  = GetNode<VBoxContainer>("StepContainer/Step4/HistorySkillList");
+        _skillRows         = GetNode<VBoxContainer>("StepContainer/Step4/SkillRows");
         _nameEdit    = GetNode<LineEdit>("StepContainer/Step5/NameEdit");
-        _resumoLabel = GetNode<Label>("StepContainer/Step6/ResumoLabel");
+        _resumoText  = GetNode<RichTextLabel>("StepContainer/Step6/ResumoScroll/ResumoText");
 
         // Popular Step1: botões de raça criados em código (evita hardcoding na cena — anti-padrão)
         PopulateRaceList();
@@ -233,7 +233,7 @@ public partial class CharacterCreationUI : Control
         if (step == 4)
             RefreshSkillsStep();
         if (step == 6)
-            _resumoLabel!.Text = BuildResumoText();
+            _resumoText!.Text = BuildResumoText();
 
         UpdateNextButton();
     }
@@ -349,61 +349,81 @@ public partial class CharacterCreationUI : Control
     }
 
     /// <summary>
-    /// D-12: Exibe 2 perícias fixas da classe + permite escolher 2 de história.
-    /// Botões de história são recriados a cada chamada (classe pode ter mudado).
+    /// D-12: Exibe todas as 9 perícias com nível atual (+0 ou +1), estilo atributo.
+    /// Perícias de classe ficam travadas em +1 (azul). Histórico toggleável com +/−.
     /// </summary>
     private void RefreshSkillsStep()
     {
-        // Linha de perícias da classe
-        if (_skillsLabel != null)
+        if (_skillHeader != null)
         {
             if (_flow.PendingSkills.Count == 0)
-                _skillsLabel.Text = "(selecione uma classe antes)";
+                _skillHeader.Text = "Selecione uma classe antes de escolher perícias de história.";
             else
             {
-                var names = string.Join(", ", _flow.PendingSkills.Select(s => s.Name));
-                _skillsLabel.Text = $"Perícias da classe (fixas): {names}";
+                var classNames = string.Join(" e ", _flow.PendingSkills.Select(s => s.Name));
+                _skillHeader.Text = $"Perícias da classe (azul, fixas): {classNames}\nEscolha mais 2 da história do personagem com +:";
             }
         }
 
-        // Contador de escolhas de história
         if (_historyCountLabel != null)
-            _historyCountLabel.Text = $"Selecionadas: {_flow.HistorySkills.Count} / 2";
+            _historyCountLabel.Text = $"História: {_flow.HistorySkills.Count} / 2 escolhidas";
 
-        // Reconstruir botões de história
-        if (_historySkillList != null)
+        if (_skillRows == null) return;
+
+        // Limpar linhas anteriores
+        foreach (var row in _skillRowNodes)
         {
-            foreach (var btn in _historySkillBtns)
+            _skillRows.RemoveChild(row);
+            row.QueueFree();
+        }
+        _skillRowNodes.Clear();
+
+        foreach (var skill in SkillCatalog.All)
+        {
+            bool isClass    = _flow.IsClassSkill(skill);
+            bool isSelected = _flow.IsHistorySkillSelected(skill);
+            int  level      = (isClass || isSelected) ? 1 : 0;
+
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 8);
+
+            var nameLabel = new Label { Text = skill.Name };
+            nameLabel.CustomMinimumSize = new Vector2(110, 0);
+            if (isClass) nameLabel.Modulate = new Color(0.4f, 0.8f, 1f);
+            row.AddChild(nameLabel);
+
+            var descLabel = new Label { Text = skill.Description };
+            descLabel.CustomMinimumSize = new Vector2(200, 0);
+            descLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            row.AddChild(descLabel);
+
+            var btnMinus = new Button { Text = "−" };
+            btnMinus.CustomMinimumSize = new Vector2(32, 0);
+            btnMinus.Disabled = isClass || !isSelected;
+            if (!isClass)
             {
-                _historySkillList.RemoveChild(btn);
-                btn.QueueFree();
+                var captured = skill;
+                btnMinus.Pressed += () => { _flow.TryToggleHistorySkill(captured); RefreshSkillsStep(); };
             }
-            _historySkillBtns.Clear();
+            row.AddChild(btnMinus);
 
-            foreach (var skill in SkillCatalog.All)
+            var levelLabel = new Label { Text = $"+{level}" };
+            levelLabel.CustomMinimumSize = new Vector2(28, 0);
+            levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
+            row.AddChild(levelLabel);
+
+            var btnPlus = new Button { Text = "+" };
+            btnPlus.CustomMinimumSize = new Vector2(32, 0);
+            btnPlus.Disabled = isClass || isSelected || _flow.HistorySkillsRemaining == 0;
+            if (!isClass)
             {
-                bool isClass    = _flow.IsClassSkill(skill);
-                bool isSelected = _flow.IsHistorySkillSelected(skill);
-                bool slotsFull  = _flow.HistorySkillsRemaining == 0;
-
-                var btn = new Button();
-                btn.Text     = isClass ? $"[Classe] {skill.Name}" : (isSelected ? $"✓ {skill.Name}" : skill.Name);
-                btn.Disabled = isClass || (!isSelected && slotsFull);
-                btn.TooltipText = skill.Description;
-
-                if (!isClass)
-                {
-                    var captured = skill;
-                    btn.Pressed += () =>
-                    {
-                        _flow.TryToggleHistorySkill(captured);
-                        RefreshSkillsStep();
-                    };
-                }
-
-                _historySkillList.AddChild(btn);
-                _historySkillBtns.Add(btn);
+                var captured = skill;
+                btnPlus.Pressed += () => { _flow.TryToggleHistorySkill(captured); RefreshSkillsStep(); };
             }
+            row.AddChild(btnPlus);
+
+            _skillRows.AddChild(row);
+            _skillRowNodes.Add(row);
         }
 
         UpdateNextButton();
@@ -449,48 +469,44 @@ public partial class CharacterCreationUI : Control
     // ── Texto de resumo (Passo 6) ───────────────────────────────────────────
 
     /// <summary>
-    /// D-08/D-18: Monta texto de resumo completo com raça, classe, atributos, perícias,
-    /// HP, Defesa e equipamento para exibição no passo 6.
+    /// D-08/D-18: Resumo com BBCode para RichTextLabel — seções separadas, valores em negrito.
     /// </summary>
     private string BuildResumoText()
     {
-        // Construir CharacterData temporário para leitura de equipamento (D-18)
         var c = _flow.BuildCharacter();
-
         var sb = new System.Text.StringBuilder();
 
-        sb.AppendLine($"Nome:    {c.Name}");
-        sb.AppendLine($"Raça:    {c.Race?.Name ?? "—"}");
-        sb.AppendLine($"Classe:  {c.Class?.Name ?? "—"}");
-        sb.AppendLine();
-        sb.AppendLine("Atributos:");
-        sb.AppendLine($"  Força:     {c.Forca:+0;-0;0}");
-        sb.AppendLine($"  Agilidade: {c.Agilidade:+0;-0;0}");
-        sb.AppendLine($"  Intelecto: {c.Intelecto:+0;-0;0}");
-        sb.AppendLine($"  Presença:  {c.Presenca:+0;-0;0}");
-        sb.AppendLine($"  Vigor:     {c.Vigor:+0;-0;0}");
-        sb.AppendLine();
-        sb.AppendLine($"HP:      {_flow.PreviewHp()}");
-        sb.AppendLine($"Defesa:  {_flow.PreviewDefense()}");
+        // Nome e identidade
+        sb.AppendLine($"[font_size=22][b]{c.Name}[/b][/font_size]");
+        sb.AppendLine($"[color=#aaaaaa]{c.Race?.Name ?? "—"}  ·  {c.Class?.Name ?? "—"}[/color]");
         sb.AppendLine();
 
+        // Atributos em linha + HP/Def
+        sb.AppendLine("[b]Atributos[/b]");
+        sb.AppendLine($"  Força [b]{c.Forca:+0;-0;0}[/b]  ·  Agilidade [b]{c.Agilidade:+0;-0;0}[/b]  ·  Intelecto [b]{c.Intelecto:+0;-0;0}[/b]");
+        sb.AppendLine($"  Presença [b]{c.Presenca:+0;-0;0}[/b]  ·  Vigor [b]{c.Vigor:+0;-0;0}[/b]");
+        sb.AppendLine($"  [color=#88ccff]HP [b]{_flow.PreviewHp()}[/b][/color]   [color=#ffcc88]Defesa [b]{_flow.PreviewDefense()}[/b][/color]");
+        sb.AppendLine();
+
+        // Perícias (2 de classe + 2 de história)
         if (c.SelectedSkills.Count > 0)
         {
-            sb.AppendLine("Perícias:");
+            sb.AppendLine("[b]Perícias[/b]");
             foreach (var skill in c.SelectedSkills)
-                sb.AppendLine($"  ✓ {skill.Name}  (+{skill.Bonus})");
+                sb.AppendLine($"  [color=#88ff88]✓[/color] {skill.Name}  [color=#aaaaaa](+{skill.Bonus})[/color]");
             sb.AppendLine();
         }
 
-        sb.AppendLine("Equipamento:");
+        // Equipamento
+        sb.AppendLine("[b]Equipamento[/b]");
         if (c.Weapon != null)
-            sb.AppendLine($"  Arma:     {c.Weapon.Name}  (1d{c.Weapon.DamageDie})");
+            sb.AppendLine($"  Arma:     {c.Weapon.Name}  [color=#aaaaaa](1d{c.Weapon.DamageDie})[/color]");
         if (c.Armor != null)
-            sb.AppendLine($"  Armadura: {c.Armor.Name}  (+{c.Armor.DefenseBonus} Def)");
+            sb.AppendLine($"  Armadura: {c.Armor.Name}  [color=#aaaaaa](+{c.Armor.DefenseBonus} Def)[/color]");
         if (c.Shield != null)
-            sb.AppendLine($"  Escudo:   {c.Shield.Name}  (+{c.Shield.DefenseBonus} Def)");
+            sb.AppendLine($"  Escudo:   {c.Shield.Name}  [color=#aaaaaa](+{c.Shield.DefenseBonus} Def)[/color]");
         if (c.Weapon == null && c.Armor == null && c.Shield == null)
-            sb.AppendLine("  (sem equipamento)");
+            sb.AppendLine("  [color=#aaaaaa](sem equipamento)[/color]");
 
         return sb.ToString().TrimEnd();
     }
