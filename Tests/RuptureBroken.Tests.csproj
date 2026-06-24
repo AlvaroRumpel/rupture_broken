@@ -16,5 +16,25 @@
   <ItemGroup>
     <!-- Inclui apenas fontes POCO puras (sem dependencia Godot). -->
     <Compile Include="../Scripts/Systems/DiceRoller.cs" />
+    <Compile Include="../Scripts/Systems/RulesEngine.cs" />
+    <Compile Include="../Scripts/Character/AttributeType.cs" />
+    <Compile Include="../Scripts/Character/EquipmentItem.cs" />
+    <Compile Include="../Scripts/Character/SkillDefinition.cs" />
+    <Compile Include="../Scripts/Character/SkillCatalog.cs" />
+    <Compile Include="../Scripts/Character/CharacterData.cs" />
+    <Compile Include="../Scripts/Character/RaceData.cs" />
+    <Compile Include="../Scripts/Character/ClassData.cs" />
+    <Compile Include="../Scripts/Abilities/PowerTrigger.cs" />
+    <Compile Include="../Scripts/Abilities/ResetOn.cs" />
+    <Compile Include="../Scripts/Abilities/IRacialPower.cs" />
+    <Compile Include="../Scripts/Abilities/IClassAbility.cs" />
+    <Compile Include="../Scripts/Abilities/HumanDetermination.cs" />
+    <Compile Include="../Scripts/Abilities/ElvenReflexes.cs" />
+    <Compile Include="../Scripts/Abilities/DwarvenStoneBody.cs" />
+    <Compile Include="../Scripts/Abilities/OrcFury.cs" />
+    <Compile Include="../Scripts/Abilities/PowerfulStrike.cs" />
+    <Compile Include="../Scripts/Abilities/Opportunist.cs" />
+    <Compile Include="../Scripts/Abilities/ArcaneMagic.cs" />
+    <Compile Include="../Scripts/Abilities/HolyHeal.cs" />
   </ItemGroup>
 </Project>
