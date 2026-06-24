@@ -38,5 +38,6 @@
     <Compile Include="../Scripts/Abilities/HolyHeal.cs" />
     <Compile Include="../Scripts/Character/CharacterCreationFlow.cs" />
     <Compile Include="../Scripts/Systems/EnemyData.cs" />
+    <Compile Include="../Scripts/Character/PlayerColorMapper.cs" />
   </ItemGroup>
 </Project>
