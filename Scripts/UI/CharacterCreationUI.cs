@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using RuptureBroken.Character;
 using RuptureBroken.Systems;
@@ -41,7 +43,10 @@ public partial class CharacterCreationUI : Control
     private readonly Button[] _attrMinusBtns = new Button[5];
     private readonly Button[] _attrPlusBtns  = new Button[5];
 
-    private Label?    _skillsLabel  = null;
+    private Label?    _skillsLabel      = null;
+    private Label?    _historyCountLabel = null;
+    private VBoxContainer? _historySkillList = null;
+    private readonly List<Button> _historySkillBtns = new();
 
     private LineEdit? _nameEdit     = null;
 
@@ -68,7 +73,9 @@ public partial class CharacterCreationUI : Control
         _previewHP   = GetNode<Label>("StepContainer/Step3/PreviewHP");
         _previewDef  = GetNode<Label>("StepContainer/Step3/PreviewDef");
 
-        _skillsLabel = GetNode<Label>("StepContainer/Step4/SkillsLabel");
+        _skillsLabel       = GetNode<Label>("StepContainer/Step4/SkillsLabel");
+        _historyCountLabel = GetNode<Label>("StepContainer/Step4/HistoryCountLabel");
+        _historySkillList  = GetNode<VBoxContainer>("StepContainer/Step4/HistorySkillList");
         _nameEdit    = GetNode<LineEdit>("StepContainer/Step5/NameEdit");
         _resumoLabel = GetNode<Label>("StepContainer/Step6/ResumoLabel");
 
@@ -342,25 +349,64 @@ public partial class CharacterCreationUI : Control
     }
 
     /// <summary>
-    /// D-12: Exibe as 2 perícias da classe com prefixo "✓ ".
+    /// D-12: Exibe 2 perícias fixas da classe + permite escolher 2 de história.
+    /// Botões de história são recriados a cada chamada (classe pode ter mudado).
     /// </summary>
     private void RefreshSkillsStep()
     {
-        if (_skillsLabel == null) return;
-
-        if (_flow.PendingSkills.Count == 0)
+        // Linha de perícias da classe
+        if (_skillsLabel != null)
         {
-            _skillsLabel.Text = "(selecione uma classe para ver as perícias)";
-            return;
+            if (_flow.PendingSkills.Count == 0)
+                _skillsLabel.Text = "(selecione uma classe antes)";
+            else
+            {
+                var names = string.Join(", ", _flow.PendingSkills.Select(s => s.Name));
+                _skillsLabel.Text = $"Perícias da classe (fixas): {names}";
+            }
         }
 
-        var lines = new System.Text.StringBuilder();
-        lines.AppendLine("Perícias da classe:");
-        foreach (var skill in _flow.PendingSkills)
+        // Contador de escolhas de história
+        if (_historyCountLabel != null)
+            _historyCountLabel.Text = $"Selecionadas: {_flow.HistorySkills.Count} / 2";
+
+        // Reconstruir botões de história
+        if (_historySkillList != null)
         {
-            lines.AppendLine($"✓ {skill.Name}  (+{skill.Bonus})  —  {skill.Description}");
+            foreach (var btn in _historySkillBtns)
+            {
+                _historySkillList.RemoveChild(btn);
+                btn.QueueFree();
+            }
+            _historySkillBtns.Clear();
+
+            foreach (var skill in SkillCatalog.All)
+            {
+                bool isClass    = _flow.IsClassSkill(skill);
+                bool isSelected = _flow.IsHistorySkillSelected(skill);
+                bool slotsFull  = _flow.HistorySkillsRemaining == 0;
+
+                var btn = new Button();
+                btn.Text     = isClass ? $"[Classe] {skill.Name}" : (isSelected ? $"✓ {skill.Name}" : skill.Name);
+                btn.Disabled = isClass || (!isSelected && slotsFull);
+                btn.TooltipText = skill.Description;
+
+                if (!isClass)
+                {
+                    var captured = skill;
+                    btn.Pressed += () =>
+                    {
+                        _flow.TryToggleHistorySkill(captured);
+                        RefreshSkillsStep();
+                    };
+                }
+
+                _historySkillList.AddChild(btn);
+                _historySkillBtns.Add(btn);
+            }
         }
-        _skillsLabel.Text = lines.ToString().TrimEnd();
+
+        UpdateNextButton();
     }
 
     // ── Validação do botão Próximo ──────────────────────────────────────────

@@ -103,6 +103,19 @@ layout_mode = 2
 text = ""
 autowrap_mode = 3
 
+[node name="HistoryHeader" type="Label" parent="StepContainer/Step4"]
+layout_mode = 2
+text = "Escolha 2 perícias da história do personagem:"
+theme_override_font_sizes/font_size = 14
+
+[node name="HistoryCountLabel" type="Label" parent="StepContainer/Step4"]
+layout_mode = 2
+text = "Selecionadas: 0 / 2"
+
+[node name="HistorySkillList" type="VBoxContainer" parent="StepContainer/Step4"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
 [node name="Step5" type="VBoxContainer" parent="StepContainer"]
 layout_mode = 2
 visible = false
@@ -135,7 +148,7 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = -80.0
-offset_bottom = -10.0
+offset_bottom = -50.0
 grow_vertical = 0
 grow_horizontal = 2
 theme_override_constants/separation = 20
