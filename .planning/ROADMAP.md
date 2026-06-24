@@ -71,7 +71,10 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   2. Câmera segue personagem suavemente com zoom correto
   3. Visual isométrico renderiza sem distorção
   4. Zona de trigger de combate detecta entrada do personagem
-**Plans**: TBD
+**Plans**: 3 plans
+  - [ ] 04-01-PLAN.md — Wave 0: POCOs testáveis (EnemyData stats Fraco + PlayerColorMapper) + testes xUnit
+  - [ ] 04-02-PLAN.md — PlayerController (cor por raça, flip, zoom) + EnemyController (Area2D aggro + signal sem payload)
+  - [ ] 04-03-PLAN.md — TileSet sources + geração procedural 10×10 + wiring WorldScene (signal + freeze)
 
 ### Phase 5: Sistema de Combate
 **Goal**: Combate turn-based completo fiel ao sistema Guri com log de rolagens visível.
@@ -125,7 +128,7 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 | 1. Foundation | 0/3 | Not started | - |
 | 2. Sistema de Personagem | 0/6 | Not started | - |
 | 3. Criação de Personagem UI | 0/3 | Not started | - |
-| 4. Mapa Isométrico | 0/TBD | Not started | - |
+| 4. Mapa Isométrico | 0/3 | Not started | - |
 | 5. Sistema de Combate | 0/TBD | Not started | - |
 | 6. Habilidades e Poderes | 0/TBD | Not started | - |
 | 7. Inimigos e AI | 0/TBD | Not started | - |
