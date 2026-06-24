@@ -176,9 +176,25 @@ public class CharacterCreationFlowTests
     public void BuildCharacter_PopulatesSelectedSkills()
     {
         var flow = new CharacterCreationFlow();
+        flow.SelectClass(ClassData.Guerreiro); // dá Atletismo + Combate
+
+        // Escolher 2 perícias de história (não podem ser as de classe)
+        flow.TryToggleHistorySkill(SkillCatalog.All[2]); // Percepção
+        flow.TryToggleHistorySkill(SkillCatalog.All[4]); // Conhecimento
+
+        var cd = flow.BuildCharacter();
+
+        Assert.Equal(4, cd.SelectedSkills.Count); // 2 classe + 2 história
+    }
+
+    [Fact]
+    public void BuildCharacter_WithOnlyClassSkills_HasTwoSkills()
+    {
+        var flow = new CharacterCreationFlow();
         flow.SelectClass(ClassData.Guerreiro);
         var cd = flow.BuildCharacter();
 
+        // Sem escolhas de história: apenas as 2 da classe
         Assert.Equal(2, cd.SelectedSkills.Count);
     }
 

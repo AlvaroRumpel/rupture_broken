@@ -87,7 +87,7 @@ public class CharacterCreationFlow
         int next = _attrs[index] + delta;
         if (next < -1 || next > 3)
             return false;
-        if (delta > 0 && PointsRemaining <= 0)
+        if (delta > 0 && delta > PointsRemaining)
             return false;
         _attrs[index] = next;
         return true;

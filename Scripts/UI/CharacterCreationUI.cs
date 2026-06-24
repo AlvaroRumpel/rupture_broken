@@ -232,8 +232,8 @@ public partial class CharacterCreationUI : Control
             RefreshAttributeStep();
         if (step == 4)
             RefreshSkillsStep();
-        if (step == 6)
-            _resumoText!.Text = BuildResumoText();
+        if (step == 6 && _resumoText != null)
+            _resumoText.Text = BuildResumoText();
 
         UpdateNextButton();
     }

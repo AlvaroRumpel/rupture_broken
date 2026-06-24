@@ -78,6 +78,7 @@ public partial class MainMenuUI : Control
     /// </summary>
     private void OnEntrarMundo()
     {
+        UILayer.Instance.SetHudVisible(true);
         SceneManager.Instance.GoTo("res://Scenes/WorldScene.tscn");
     }
 
