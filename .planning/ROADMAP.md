@@ -57,7 +57,10 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   2. HP e Defesa exibidos corretamente em tempo real
   3. UI bloqueia criação de personagem inválido (exceder pontos, violar min/max)
   4. Personagem criado passa corretamente para o estado do jogo
-**Plans**: TBD
+**Plans**: 3 plans
+  - [ ] 03-01-PLAN.md — Wave 0: CharacterCreationFlow POCO + expandir serialização CharacterResource + testes (CHAR-01..04)
+  - [ ] 03-02-PLAN.md — Arquitetura de cena (UILayer autoload, MainMenu) resolvendo Pitfall 1 (checkpoint)
+  - [ ] 03-03-PLAN.md — CharacterCreation.tscn wizard de 6 passos dirigindo o Flow (checkpoint)
 
 ### Phase 4: Mapa Isométrico
 **Goal**: Personagem se move em mapa 2D isométrico pixel art com câmera e colisão.
@@ -121,7 +124,7 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 |-------|----------------|--------|-----------|
 | 1. Foundation | 0/3 | Not started | - |
 | 2. Sistema de Personagem | 0/6 | Not started | - |
-| 3. Criação de Personagem UI | 0/TBD | Not started | - |
+| 3. Criação de Personagem UI | 0/3 | Not started | - |
 | 4. Mapa Isométrico | 0/TBD | Not started | - |
 | 5. Sistema de Combate | 0/TBD | Not started | - |
 | 6. Habilidades e Poderes | 0/TBD | Not started | - |
