@@ -45,4 +45,18 @@ public class DiceRollerTests
         for (int i = 0; i < 20; i++)
             Assert.Equal(a.RollD20(), b.RollD20());
     }
+
+    [Fact]
+    public void Roll_ThrowsForZeroSides()
+    {
+        var roller = new DiceRoller();
+        Assert.Throws<System.ArgumentException>(() => roller.Roll(0));
+    }
+
+    [Fact]
+    public void Roll_ThrowsForNegativeSides()
+    {
+        var roller = new DiceRoller();
+        Assert.Throws<System.ArgumentException>(() => roller.Roll(-1));
+    }
 }

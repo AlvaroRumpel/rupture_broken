@@ -9,7 +9,12 @@ public class DiceRoller
         _rng = seed.HasValue ? new System.Random(seed.Value) : new System.Random();
     }
 
-    public int Roll(int sides) => _rng.Next(1, sides + 1);
+    public int Roll(int sides)
+    {
+        if (sides < 1)
+            throw new System.ArgumentException("sides deve ser >= 1", nameof(sides));
+        return _rng.Next(1, sides + 1);
+    }
 
     public int RollD4()  => Roll(4);
     public int RollD6()  => Roll(6);
