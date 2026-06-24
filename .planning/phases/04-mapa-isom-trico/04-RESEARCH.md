@@ -556,17 +556,13 @@ O planner deve usar o caminho correto nas instruções de validação manual.
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Signal com EnemyData — qual abordagem usar?**
-   - O que sabemos: Godot C# signals não suportam tipos customizados não-GodotObject via Variant
-   - O que está indefinido: se Phase 5 precisará de payload no signal ou se acesso direto ao node é suficiente
-   - Recomendação: Signal sem payload para Phase 4 (opção mais simples); deixar nota para Phase 5 rever se necessário
+   - RESOLVED: Opção 1 — signal sem payload (`CombatTriggeredEventHandler()` sem parâmetros). Godot C# não suporta tipos customizados não-GodotObject como parâmetro de signal em runtime. WorldScene acessa `_enemy.Data` diretamente via referência ao node. Adotado em Plan 02 Task 2.
 
 2. **TileSet sources: código vs editor**
-   - O que sabemos: `IsoTileSet.tres` está vazio; `SetCell()` precisa de sources existentes
-   - O que está indefinido: se é preferível configurar sources completamente via editor (task manual) ou via código C# em `_Ready()` do WorldScene usando `TileSetAtlasSource`
-   - Recomendação: Configurar via editor (Wave 0 manual task). Configurar via código é possível mas verboso e mais propenso a erros.
+   - RESOLVED: Configurar via editor Godot (checkpoint manual obrigatório em Plan 03, Wave 2, antes de qualquer `SetCell()`). Código C# seria possível via `TileSetAtlasSource` mas mais verboso e propenso a erros. Adotado em Plan 03 como `checkpoint:human-action`.
 
 ---
 
