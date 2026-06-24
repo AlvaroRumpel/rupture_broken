@@ -34,29 +34,31 @@ decisions:
   - "FloorSourceId=0 e WallSourceId=1 como constantes — ajustar se editor Godot criar com IDs diferentes"
   - "load_steps incrementado de 5 para 7 (dois ext_resources novos: WorldScene.cs e EnemyController.cs)"
 metrics:
-  duration: ~20min
+  duration: ~40min
   completed: "2026-06-24"
-  tasks_completed: 2
-  files_created: 1
-  files_modified: 1
+  tasks_completed: 4
+  files_created: 3
+  files_modified: 2
 ---
 
 # Phase 04 Plan 03: Integração Arena + WorldScene + EnemyController Summary
 
-WorldScene.cs gerado com arena 10x10 procedural (borda parede + 20% obstáculos, centro 3x3 livre, seed=42) e handler CombatTriggered stub; WorldScene.tscn atualizada com script anexado, EnemyController no centro em Vector2(0,160) com AggroArea e signal body_entered conectado — contrato completo para Phase 5.
+WorldScene.cs gerado com arena 10x10 procedural (borda parede + 20% obstáculos, centro 3x3 livre, seed=42) e handler CombatTriggered stub; WorldScene.tscn atualizada com script anexado, EnemyController no centro em Vector2(0,160) com AggroArea e signal body_entered conectado; IsoTileSet.tres configurado com sources 0 (piso) e 1 (parede + physics layer + polígono diamante) — contrato completo para Phase 5, validado in-engine.
 
 ## Tasks Executadas
 
 | Task | Nome | Commit | Arquivos |
 |------|------|--------|---------|
+| Checkpoint 1 | Configurar TileSet sources no editor Godot | b95be34 | Resources/IsoTileSet.tres, Assets/Sprites/Tiles/tile_piso.png, tile_parede.png |
 | 1 | Criar WorldScene.cs com geração procedural + handler combate | 28a0fbb | Scripts/World/WorldScene.cs (novo) |
 | 2 | Editar WorldScene.tscn — script, EnemyController, AggroArea, signal | c600657 | Scenes/WorldScene.tscn |
+| Checkpoint 2 | Validar arena, colisão e trigger de combate in-engine | — | Validação humana aprovada |
 
-## Checkpoint Pendente
+## Checkpoints Aprovados
 
-**Checkpoint 1: Configurar TileSet sources no editor Godot** — ação manual obrigatória antes de rodar a arena. O código referencia FloorSourceId=0 e WallSourceId=1; o editor deve criar os sources com esses IDs.
+**Checkpoint 1: Configurar TileSet sources no editor Godot** — APROVADO. Usuário configurou Sources 0 e 1 no editor Godot. IsoTileSet.tres salvo com sources/0 (piso, sem physics) e sources/1 (parede, physics_layer_0 col=1, polígono diamante).
 
-**Checkpoint 2: Validar in-engine** — verificação visual de arena, colisão, aggro e freeze.
+**Checkpoint 2: Validar in-engine** — APROVADO. Player movimenta com WASD, é bloqueado por paredes, "Combate iniciado com Inimigo Fraco!" dispara ao entrar no raio de aggro, e inimigo vermelho está visível no centro.
 
 ## Resultados
 
@@ -126,8 +128,13 @@ C:\Users\alvar\Downloads\Godot_v4.7-stable_mono_win64\Godot_v4.7-stable_mono_win
 
 - [x] Scripts/World/WorldScene.cs existe no worktree
 - [x] Scenes/WorldScene.tscn modificado com script, EnemyController, AggroArea, signal
-- [x] Commit 28a0fbb existe
-- [x] Commit c600657 existe
+- [x] Resources/IsoTileSet.tres configurado com sources 0 e 1 + physics layer
+- [x] Assets/Sprites/Tiles/tile_piso.png e tile_parede.png criados
+- [x] Commit 28a0fbb existe (Task 1: WorldScene.cs)
+- [x] Commit c600657 existe (Task 2: WorldScene.tscn)
+- [x] Commit b95be34 existe (Checkpoint 1: IsoTileSet + tiles)
 - [x] dotnet test Tests/: 70 testes, 0 falhas
 - [x] Acceptance criteria Task 1: todos OK (9/9)
 - [x] Acceptance criteria Task 2: todos OK (9/9)
+- [x] Checkpoint 1 (TileSet): APROVADO — sources 0 e 1 configurados no editor
+- [x] Checkpoint 2 (in-engine): APROVADO — WASD, colisão, aggro e freeze validados
