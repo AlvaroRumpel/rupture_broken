@@ -16,6 +16,11 @@ O sistema Guri funcionando digitalmente: criar personagem (raça + classe + atri
 - [x] Estrutura de cenas Main.tscn → WorldScene.tscn + UI CanvasLayer persistente (Validado em Phase 01: foundation)
 - [x] Singletons GameState + SceneManager como autoloads; DiceRoller POCO testável sem engine (Validado em Phase 01: foundation)
 - [x] TileMapLayer isométrico 64x32 renderiza; PlayerController WASD com câmera smooth follow (Validado em Phase 01: foundation)
+- [x] 4 raças com poderes raciais (IRacialPower): HumanDetermination, ElvenReflexes, DwarvenStoneBody, OrcFury (Validado em Phase 02: sistema-de-personagem)
+- [x] 4 classes com habilidades (IClassAbility): PowerfulStrike, Opportunist, ArcaneMagic, HolyHeal + perícias do catálogo Guri (Validado em Phase 02: sistema-de-personagem)
+- [x] CharacterData POCO com validação de atributos [-1..+3], soma=5, Name não-vazio (Validado em Phase 02: sistema-de-personagem)
+- [x] RulesEngine estático: MaxHp=10+Vigor, Defense=10+armor+shield, GetAttributeModifier, HasSkill, SkillBonus (Validado em Phase 02: sistema-de-personagem)
+- [x] CharacterResource (partial : Resource [GlobalClass]) + CombatState + GameState com Save/Load — domínio conectado à engine (Validado em Phase 02: sistema-de-personagem)
 
 ### Active
 
@@ -89,4 +94,4 @@ Este documento evolui em transições de fase e marcos de milestone.
 4. Atualizar Context com estado atual
 
 ---
-*Last updated: 2026-06-23 — Phase 01 foundation complete*
+*Last updated: 2026-06-23 — Phase 02 sistema-de-personagem complete*
