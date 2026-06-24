@@ -4,7 +4,7 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 5
 status: Ready to plan
-last_updated: "2026-06-24T19:11:25.213Z"
+last_updated: "2026-06-24T20:00:00.000Z"
 progress:
   total_phases: 8
   completed_phases: 4
@@ -34,7 +34,7 @@ Phase 8 Demo Jogável      [ ] Pending
 
 ## Active Work
 
-Phase 4 context captured — arena 10×10 procedural, inimigo placeholder com EnemyData Guri, zoom por scroll, cor por raça, signal CombatTriggered. Próximo: `/gsd-plan-phase 4` (Mapa Isométrico).
+Phase 5 context captured — combate turn-based grid-based, CombatManager, iniciativa, ações (Atacar/Descansar/Fugir), botões HUD, feedback visual (Label2D flutuante), vitória/derrota. Próximo: `/gsd-plan-phase 5` (Sistema de Combate).
 
 ## Decisions Log
 
