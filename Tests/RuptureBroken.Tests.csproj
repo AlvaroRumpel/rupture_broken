@@ -37,5 +37,6 @@
     <Compile Include="../Scripts/Abilities/ArcaneMagic.cs" />
     <Compile Include="../Scripts/Abilities/HolyHeal.cs" />
     <Compile Include="../Scripts/Character/CharacterCreationFlow.cs" />
+    <Compile Include="../Scripts/Systems/EnemyData.cs" />
   </ItemGroup>
 </Project>
