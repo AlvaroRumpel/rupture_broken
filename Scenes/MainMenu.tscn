@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3 uid="uid://main_menu"]
+[gd_scene format=3 uid="uid://hl1ugdqm31h"]
 
-[ext_resource type="Script" path="res://Scripts/UI/MainMenuUI.cs" id="1_main_menu_script"]
+[ext_resource type="Script" uid="uid://bbipa8xgow37j" path="res://Scripts/UI/MainMenuUI.cs" id="1_main_menu_script"]
 
-[node name="MainMenu" type="Control"]
+[node name="MainMenu" type="Control" unique_id=636090213]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main_menu_script")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="."]
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1935394571]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -26,33 +26,32 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="VBoxContainer"]
+[node name="TitleLabel" type="Label" parent="VBoxContainer" unique_id=1512196943]
 layout_mode = 2
+theme_override_font_sizes/font_size = 32
 text = "RUPTURE BROKEN"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 32
 
-[node name="BtnNovoJogo" type="Button" parent="VBoxContainer"]
+[node name="BtnNovoJogo" type="Button" parent="VBoxContainer" unique_id=2119374514]
 layout_mode = 2
 text = "Novo Jogo"
 
-[node name="BtnContinuar" type="Button" parent="VBoxContainer"]
+[node name="BtnContinuar" type="Button" parent="VBoxContainer" unique_id=701819929]
+visible = false
 layout_mode = 2
 text = "Continuar"
+
+[node name="ResumoPanel" type="PanelContainer" parent="VBoxContainer" unique_id=1264472289]
 visible = false
-
-[node name="ResumoPanel" type="PanelContainer" parent="VBoxContainer"]
-layout_mode = 2
-visible = false
-
-[node name="VBoxResumo" type="VBoxContainer" parent="VBoxContainer/ResumoPanel"]
 layout_mode = 2
 
-[node name="ResumoLabel" type="Label" parent="VBoxContainer/ResumoPanel/VBoxResumo"]
+[node name="VBoxResumo" type="VBoxContainer" parent="VBoxContainer/ResumoPanel" unique_id=1285942923]
 layout_mode = 2
-text = ""
+
+[node name="ResumoLabel" type="Label" parent="VBoxContainer/ResumoPanel/VBoxResumo" unique_id=21506291]
+layout_mode = 2
 autowrap_mode = 3
 
-[node name="BtnEntrarMundo" type="Button" parent="VBoxContainer/ResumoPanel/VBoxResumo"]
+[node name="BtnEntrarMundo" type="Button" parent="VBoxContainer/ResumoPanel/VBoxResumo" unique_id=471291659]
 layout_mode = 2
 text = "Entrar no Mundo"
