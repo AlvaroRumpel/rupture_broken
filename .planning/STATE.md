@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 3
+current_phase: 4
 status: Ready to plan
-last_updated: "2026-06-24T01:13:53.324Z"
+last_updated: "2026-06-24T00:00:00.000Z"
 progress:
   total_phases: 8
-  completed_phases: 2
-  total_plans: 9
-  completed_plans: 9
+  completed_phases: 3
+  total_plans: 12
+  completed_plans: 12
   percent: 100
 ---
 
@@ -22,9 +22,9 @@ progress:
 ## Status
 
 ```
-Phase 1 Foundation        [ ] Pending
-Phase 2 Personagem        [ ] Pending
-Phase 3 Criação UI        [ ] Pending
+Phase 1 Foundation        [x] Complete
+Phase 2 Personagem        [x] Complete
+Phase 3 Criação UI        [x] Complete
 Phase 4 Mapa Isométrico   [ ] Pending
 Phase 5 Combate           [ ] Pending
 Phase 6 Habilidades       [ ] Pending
@@ -34,7 +34,7 @@ Phase 8 Demo Jogável      [ ] Pending
 
 ## Active Work
 
-Phase 3 Criação de Personagem UI — CONTEXT.md capturado. Próximo: `/gsd-plan-phase 3`.
+Phase 3 completa — wizard 6 passos, UILayer autoload, MainMenu, serialização, 59 testes. Próximo: `/gsd-plan-phase 4` (Mapa Isométrico).
 
 ## Decisions Log
 

@@ -8,7 +8,7 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 
 - [ ] **Phase 1: Foundation** - Setup Godot 4, estrutura de cenas, arquitetura base
 - [ ] **Phase 2: Sistema de Personagem** - Ficha Guri: atributos, raças, classes, perícias, HP, Defesa
-- [ ] **Phase 3: Criação de Personagem UI** - Tela de criação com regras Guri
+- [x] **Phase 3: Criação de Personagem UI** - Tela de criação com regras Guri
 - [ ] **Phase 4: Mapa Isométrico** - Exploração, movimento, câmera, tiles
 - [ ] **Phase 5: Sistema de Combate** - Iniciativa, turnos, ataque d20, HP, defesa, críticos
 - [ ] **Phase 6: Habilidades e Poderes** - Poderes raciais + habilidades de classe no combate
@@ -58,9 +58,9 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   3. UI bloqueia criação de personagem inválido (exceder pontos, violar min/max)
   4. Personagem criado passa corretamente para o estado do jogo
 **Plans**: 3 plans
-  - [ ] 03-01-PLAN.md — Wave 0: CharacterCreationFlow POCO + expandir serialização CharacterResource + testes (CHAR-01..04)
-  - [ ] 03-02-PLAN.md — Arquitetura de cena (UILayer autoload, MainMenu) resolvendo Pitfall 1 (checkpoint)
-  - [ ] 03-03-PLAN.md — CharacterCreation.tscn wizard de 6 passos dirigindo o Flow (checkpoint)
+  - [x] 03-01-PLAN.md — Wave 0: CharacterCreationFlow POCO + expandir serialização CharacterResource + testes (CHAR-01..04)
+  - [x] 03-02-PLAN.md — Arquitetura de cena (UILayer autoload, MainMenu) resolvendo Pitfall 1 (checkpoint)
+  - [x] 03-03-PLAN.md — CharacterCreation.tscn wizard de 6 passos dirigindo o Flow (checkpoint)
 
 ### Phase 4: Mapa Isométrico
 **Goal**: Personagem se move em mapa 2D isométrico pixel art com câmera e colisão.
