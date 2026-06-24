@@ -45,14 +45,14 @@ visible = false
 layout_mode = 2
 visible = false
 
-[node name="VBoxResumo" type="VBoxContainer" parent="ResumoPanel"]
+[node name="VBoxResumo" type="VBoxContainer" parent="VBoxContainer/ResumoPanel"]
 layout_mode = 2
 
-[node name="ResumoLabel" type="Label" parent="ResumoPanel/VBoxResumo"]
+[node name="ResumoLabel" type="Label" parent="VBoxContainer/ResumoPanel/VBoxResumo"]
 layout_mode = 2
 text = ""
 autowrap_mode = 3
 
-[node name="BtnEntrarMundo" type="Button" parent="ResumoPanel/VBoxResumo"]
+[node name="BtnEntrarMundo" type="Button" parent="VBoxContainer/ResumoPanel/VBoxResumo"]
 layout_mode = 2
 text = "Entrar no Mundo"
