@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://ui_layer"]
+
+[ext_resource type="Script" path="res://Scripts/UI/UILayer.cs" id="1_ui_layer_script"]
+
+[node name="UILayer" type="CanvasLayer"]
+script = ExtResource("1_ui_layer_script")

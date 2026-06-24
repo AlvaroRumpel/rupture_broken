@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="rupture_broken"
-run/main_scene="res://Scenes/Main.tscn"
+run/main_scene="res://Scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [autoload]
 
 GameState="*res://Scripts/Systems/GameState.cs"
 SceneManager="*res://Scripts/Systems/SceneManager.cs"
+UILayer="*res://Scenes/UI.tscn"
 
 [display]
 
