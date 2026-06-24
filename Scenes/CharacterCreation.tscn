@@ -133,10 +133,12 @@ size_flags_vertical = 3
 
 [node name="ResumoScroll" type="ScrollContainer" parent="StepContainer/Step6"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 
 [node name="ResumoText" type="RichTextLabel" parent="StepContainer/Step6/ResumoScroll"]
 layout_mode = 2
+size_flags_horizontal = 3
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
