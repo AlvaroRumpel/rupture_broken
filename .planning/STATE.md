@@ -15,8 +15,8 @@ progress:
 
 # Project State — rupture_broken
 
-**Last updated:** 2026-06-23
-**Current Phase:** 3
+**Last updated:** 2026-06-24
+**Current Phase:** 4
 **Milestone:** 1 — Demo Jogável
 
 ## Status
@@ -34,7 +34,7 @@ Phase 8 Demo Jogável      [ ] Pending
 
 ## Active Work
 
-Phase 3 completa — wizard 6 passos, UILayer autoload, MainMenu, serialização, 59 testes. Próximo: `/gsd-plan-phase 4` (Mapa Isométrico).
+Phase 4 context captured — arena 10×10 procedural, inimigo placeholder com EnemyData Guri, zoom por scroll, cor por raça, signal CombatTriggered. Próximo: `/gsd-plan-phase 4` (Mapa Isométrico).
 
 ## Decisions Log
 
