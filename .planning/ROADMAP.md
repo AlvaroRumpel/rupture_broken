@@ -86,7 +86,11 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   3. Crítico (20 natural) dobra dano; falha crítica (1 natural) dispara efeito negativo
   4. Log exibe cada rolagem com contexto ("🎲 1d20+2=17 vs Def 12 → Acerto")
   5. Descanso curto recupera 1d6 HP; descanso longo recupera HP total
-**Plans**: TBD
+**Plans**: 4 plans
+  - [ ] 05-01-PLAN.md — Camada POCO testável (CombatLogic, TurnState, EnemyAI, CombatSignals) + CombatState/RulesEngine
+  - [ ] 05-02-PLAN.md — CombatManager Node (iniciativa, turnos, click-to-move, ataque, IA inimigo, vitória/derrota)
+  - [ ] 05-03-PLAN.md — Feedback visual: FloatingLabel + CombatHUD (botões, HP, turno, iniciativa)
+  - [ ] 05-04-PLAN.md — Integração WorldScene + popups vitória/derrota + descanso longo (checkpoint)
 
 ### Phase 6: Habilidades e Poderes
 **Goal**: Todos os 8 poderes (4 raciais + 4 de classe) funcionam no combate com cooldowns corretos.
@@ -129,7 +133,7 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 | 2. Sistema de Personagem | 0/6 | Not started | - |
 | 3. Criação de Personagem UI | 0/3 | Not started | - |
 | 4. Mapa Isométrico | 3/3 | Complete    | 2026-06-24 |
-| 5. Sistema de Combate | 0/TBD | Not started | - |
+| 5. Sistema de Combate | 0/4 | Not started | - |
 | 6. Habilidades e Poderes | 0/TBD | Not started | - |
 | 7. Inimigos e AI | 0/TBD | Not started | - |
 | 8. Demo Jogável | 0/TBD | Not started | - |
