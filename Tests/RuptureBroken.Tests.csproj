@@ -39,5 +39,8 @@
     <Compile Include="../Scripts/Character/CharacterCreationFlow.cs" />
     <Compile Include="../Scripts/Systems/EnemyData.cs" />
     <Compile Include="../Scripts/Character/PlayerColorMapper.cs" />
+    <Compile Include="../Scripts/Combat/CombatLogic.cs" />
+    <Compile Include="../Scripts/Combat/TurnState.cs" />
+    <Compile Include="../Scripts/Combat/EnemyAI.cs" />
   </ItemGroup>
 </Project>
