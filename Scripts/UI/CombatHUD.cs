@@ -84,7 +84,7 @@ public partial class CombatHUD : Control
             LayoutMode = 1,
         };
         _actionButtons.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        _actionButtons.OffsetTop = -60;
+        _actionButtons.OffsetTop = -64; // altura mínima dos botões (48px) + margem
         _actionButtons.AddThemeConstantOverride("separation", 10);
         AddChild(_actionButtons);
 
@@ -98,10 +98,16 @@ public partial class CombatHUD : Control
         _actionButtons.Visible = false;
     }
 
-    /// <summary>Cria um botão e o adiciona ao container de ações.</summary>
+    /// <summary>Cria um botão com tamanho mínimo garantido e o adiciona ao container de ações.</summary>
     private Button AddActionButton(string label)
     {
-        var button = new Button { Text = label, Name = label.Replace(" ", "") };
+        var button = new Button
+        {
+            Text = label,
+            Name = label.Replace(" ", ""),
+            // CustomMinimumSize garante visibilidade no HBoxContainer com LayoutMode = 1
+            CustomMinimumSize = new Vector2(140f, 48f),
+        };
         _actionButtons.AddChild(button);
         return button;
     }

@@ -108,6 +108,11 @@ public partial class CombatManager : Node
         GameState.Instance.Combat.IsInCombat     = true;
         GameState.Instance.Combat.EnemyCurrentHp = _enemy.Data.MaxHp;
 
+        // Guard: se CurrentHp for 0 (estado não inicializado — ex: cena carregada sem character creation),
+        // inicializa com HP máximo para evitar exibição de "HP: 0" no HUD (D-03).
+        if (GameState.Instance.Combat.CurrentHp <= 0)
+            GameState.Instance.Combat.CurrentHp = RulesEngine.CalculateMaxHp(c);
+
         EmitSignal(SignalName.InitiativeRolled, _state.PlayerGoesFirst);
         EmitSignal(SignalName.HpChanged,
             GameState.Instance.Combat.CurrentHp,
