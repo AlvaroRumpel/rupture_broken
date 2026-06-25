@@ -1,12 +1,14 @@
 using Godot;
 using System;
 using RuptureBroken.Combat;
+using RuptureBroken.Systems;
+using RuptureBroken.UI;
 
 namespace RuptureBroken.World;
 
 /// <summary>
-/// Script da WorldScene: gera arena 10×10 procedural e assina o signal CombatTriggered
-/// do EnemyController. Phase 5 substitui o handler OnCombatTriggered.
+/// Script da WorldScene: gera arena 10×10 procedural, assina o signal CombatTriggered
+/// do EnemyController e orquestra o wiring de combate (Plan 04).
 ///
 /// Source IDs do TileSet (configurados manualmente no editor Godot, Plan 03 checkpoint):
 ///   FloorSourceId = 0 — piso passável (sem physics layer)
@@ -16,6 +18,13 @@ public partial class WorldScene : Node2D
 {
     private TileMapLayer _tileMap = null!;
     private EnemyController _enemy = null!;
+
+    // Referências de combate (criadas em OnCombatTriggered, destruídas em ReturnToExploration)
+    private CombatManager? _combat;
+    private CombatHUD? _hud;
+
+    // Botão de Descanso Longo (exploração) — REST-01, D-19
+    private Button? _restLongButton;
 
     // IDs dos tile sources no IsoTileSet.tres (definidos no editor Godot)
     private const int FloorSourceId = 0;
@@ -35,9 +44,31 @@ public partial class WorldScene : Node2D
 
         GenerateArena();
 
-        // Assinar signal de combate (sem payload — Pitfall 1; Phase 5 substitui o handler)
+        // Assinar signal de combate (sem payload — Pitfall 1)
         _enemy.CombatTriggered += OnCombatTriggered;
+
+        // Botão de Descanso Longo na exploração (REST-01, D-19)
+        _restLongButton = new Button
+        {
+            Text = "Descanso Longo",
+            CustomMinimumSize = new Vector2(160f, 40f),
+        };
+
+        // Âncora no canto superior direito com margem
+        _restLongButton.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        _restLongButton.OffsetLeft   = -170f;
+        _restLongButton.OffsetRight  =  -10f;
+        _restLongButton.OffsetTop    =   10f;
+        _restLongButton.OffsetBottom =   50f;
+
+        _restLongButton.Pressed += OnRestLong;
+        UILayer.Instance.AddChild(_restLongButton);
+        UILayer.Instance.SetHudVisible(true);
     }
+
+    // -----------------------------------------------------------------------
+    // Geração de arena
+    // -----------------------------------------------------------------------
 
     /// <summary>
     /// Gera a arena 10×10: borda perimetral de paredes + ~20% de obstáculos internos.
@@ -77,17 +108,100 @@ public partial class WorldScene : Node2D
             }
     }
 
+    // -----------------------------------------------------------------------
+    // Wiring de combate (D-20, D-21)
+    // -----------------------------------------------------------------------
+
     /// <summary>
-    /// Handler do signal CombatTriggered (sem payload — Pitfall 1).
-    /// Imprime mensagem de combate e congela input do player (D-09).
-    /// Phase 5 substitui este handler para iniciar CombatManager.
+    /// Handler do signal CombatTriggered. Instancia CombatManager e CombatHUD,
+    /// faz o wiring e inicia o combate (Plan 04).
     /// </summary>
     private void OnCombatTriggered()
     {
-        GD.Print($"Combate iniciado com {_enemy.Data.Name}!");
-
-        // Freeze de input do player via SetPhysicsProcess — D-09, Pitfall 6
         var player = GetNode<CharacterBody2D>("Player");
-        player.SetPhysicsProcess(false);
+
+        // CombatManager como filho da WorldScene (coordenadas de mundo)
+        _combat = new CombatManager();
+        AddChild(_combat);
+
+        // CombatHUD no CanvasLayer persistente (D-21)
+        _hud = new CombatHUD();
+        UILayer.Instance.AddChild(_hud);
+        _hud.Bind(_combat, this); // worldParent = WorldScene para FloatingLabels
+
+        // Ocultar botão de descanso longo durante o combate (D-19, T-05-12)
+        if (_restLongButton != null)
+            _restLongButton.Visible = false;
+
+        // Conectar signal de fim de combate
+        _combat.Connect("CombatEnded", Callable.From<bool>(OnCombatEnded));
+
+        // Disparar iniciativa + primeiro turno (Initialize desabilita WASD internamente)
+        _combat.Initialize(_tileMap, player, _enemy);
+    }
+
+    /// <summary>
+    /// Handler do signal CombatEnded emitido pelo CombatManager.
+    /// Fuga: ReturnToExploration direto (sem popup).
+    /// Vitória: popup "Vitória!" → QueueFree do inimigo após confirmar (Pitfall 7 / T-05-13).
+    /// Derrota: popup "Derrota!" → ReloadCurrentScene com HP resetado (D-17 / T-05-14).
+    /// </summary>
+    private void OnCombatEnded(bool playerWon)
+    {
+        // Fuga: encerra sem popup de derrota — volta direto à exploração
+        if (_combat != null && _combat.LastCombatWasFlee)
+        {
+            ReturnToExploration();
+            return;
+        }
+
+        CombatEndPopup.Show(UILayer.Instance, playerWon, () =>
+        {
+            if (playerWon)
+            {
+                _enemy.QueueFree();       // Pitfall 7 / T-05-13 — só após fechar popup
+                ReturnToExploration();
+            }
+            else
+            {
+                // D-17 / T-05-14: resetar HP ANTES de recarregar a cena
+                GameState.Instance.Combat.CurrentHp =
+                    RulesEngine.CalculateMaxHp(GameState.Instance.Character!);
+                GetTree().ReloadCurrentScene();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Limpa CombatManager e CombatHUD, reabilita WASD e exibe botão de descanso longo.
+    /// </summary>
+    private void ReturnToExploration()
+    {
+        _hud?.QueueFree();
+        _hud = null;
+
+        _combat?.QueueFree();
+        _combat = null;
+
+        GameState.Instance.Combat.IsInCombat = false;
+        GetNode<CharacterBody2D>("Player").SetPhysicsProcess(true); // reabilita WASD
+
+        // Reexibir botão de descanso longo (D-19)
+        if (_restLongButton != null)
+            _restLongButton.Visible = true;
+    }
+
+    // -----------------------------------------------------------------------
+    // Descanso Longo — exploração (REST-01, D-19)
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Recupera HP total e reseta usos de habilidades.
+    /// Guard: nunca executa durante combate (T-05-12).
+    /// </summary>
+    private void OnRestLong()
+    {
+        if (GameState.Instance.Combat.IsInCombat) return; // guard T-05-12
+        RulesEngine.RestLong(GameState.Instance.Combat, GameState.Instance.Character!);
     }
 }

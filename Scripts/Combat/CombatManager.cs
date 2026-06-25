@@ -143,7 +143,8 @@ public partial class CombatManager : Node
             return;
 
         // Pitfall 1: SEMPRE converter global → local antes de LocalToMap
-        Vector2 local   = _tileMap.ToLocal(GetGlobalMousePosition());
+        // GetViewport().GetMousePosition() = posição global do mouse (Node não tem GetGlobalMousePosition)
+        Vector2 local   = _tileMap.ToLocal(GetViewport().GetMousePosition());
         Vector2I clicked = _tileMap.LocalToMap(local);
 
         TryMoveOneStep(clicked);
