@@ -65,14 +65,10 @@ public partial class CombatHUD : Control
 
     private void UpdateSize()
     {
-        // DisplayServer.WindowGetSize() retorna o tamanho REAL da janela do OS,
-        // independente da resolução do projeto (viewport_width/height no project.godot).
-        // Necessário porque GetVisibleRect().Size retorna a resolução do projeto (1920×1080)
-        // mesmo quando a janela física é menor (ex: 1366×768).
-        // Com stretch/mode=canvas_items (project.godot), o Godot escala o conteúdo do jogo,
-        // mas o CombatHUD (CanvasLayer) opera no espaço da janela real.
-        var win = DisplayServer.WindowGetSize();
-        Size = new Vector2(win.X, win.Y);
+        // UILayer é CanvasLayer com follow_viewport=false (default) — opera em pixels de tela.
+        // GetVisibleRect() retorna a área visível real do cliente (sem barra de título do OS),
+        // que é o espaço correto para posicionar elementos de UI neste contexto.
+        Size = GetViewport().GetVisibleRect().Size;
     }
 
     private void OnViewportSizeChanged()
