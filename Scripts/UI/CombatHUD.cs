@@ -8,6 +8,10 @@ namespace RuptureBroken.UI;
 /// HUD de combate: botões de ação, HP do jogador e inimigo, indicador de turno, lista de iniciativa.
 /// Consome os signals emitidos pelo CombatManager (Plan 02) via contratos CombatSignals (Plan 01).
 /// Instanciado e adicionado à cena pelo Plan 04 — este plano apenas define o comportamento.
+///
+/// Layout: Controls filhos de CanvasLayer não herdam tamanho do viewport automaticamente.
+/// Solução: setar Size = viewport.Size no _Ready() e recalcular no SizeChanged.
+/// Todos os elementos são posicionados via Position + Size absolutos para máxima previsibilidade.
 /// </summary>
 public partial class CombatHUD : Control
 {
@@ -19,83 +23,107 @@ public partial class CombatHUD : Control
     private Label _initiativeLabel = null!;
     private Container _actionButtons = null!;
 
-    // ----- Referências externas (definidas em Bind) -----
+    // ----- Referências externas (armazenadas em Bind, usadas após _Ready) -----
 
-    private Node _combatManager = null!;
-    private Node2D _worldParent = null!;
+    private Node? _combatManager;
+    private Node2D? _worldParent;
+    private bool _bindPending; // Bind() foi chamado antes de _Ready()? (nunca deve ocorrer, mas defensivo)
 
     // ----- Lista de iniciativa (expansível para Phase 7 com múltiplos inimigos) -----
 
     private readonly List<string> _initiativeOrder = new List<string>();
 
+    // ----- Alturas fixas dos elementos -----
+
+    private const float TopBarHeight    = 50f;
+    private const float InitLabelTop    = 55f;
+    private const float InitLabelHeight = 26f;
+    private const float ActionBarHeight = 64f;
+    private const float ButtonMinWidth  = 140f;
+    private const float ButtonMinHeight = 48f;
+
     // ----- Ciclo de vida Godot -----
 
+    /// <summary>
+    /// _Ready é chamado APÓS AddChild — Size já pode ser setado aqui com segurança.
+    /// BuildUI roda depois de Size estar correto para que Position+Size absolutos funcionem.
+    /// </summary>
     public override void _Ready()
     {
-        // Controls filhos de CanvasLayer começam com Size=Zero — o viewport não propaga tamanho
-        // automaticamente. Forçar Size = viewport e reconectar SizeChanged para responsividade.
-        var vp = GetViewport();
-        Size = vp.GetVisibleRect().Size;
-        vp.SizeChanged += () => Size = GetViewport().GetVisibleRect().Size;
+        // Controls filhos de CanvasLayer iniciam com Size=(0,0).
+        // Forçar Size = viewport antes de BuildUI para que Position+Size de filhos sejam calculados corretamente.
+        UpdateSize();
+        GetViewport().SizeChanged += OnViewportSizeChanged;
 
         BuildUI();
+
+        // Se Bind() foi chamado antes de _Ready() (não deveria acontecer na ordem atual do WorldScene),
+        // conectar signals agora que _actionButtons existe.
+        if (_bindPending && _combatManager != null)
+            ConnectSignals();
+    }
+
+    private void UpdateSize()
+    {
+        Size = GetViewport().GetVisibleRect().Size;
+    }
+
+    private void OnViewportSizeChanged()
+    {
+        UpdateSize();
+        // Reposicionar a actionBar para que fique na base da nova resolução
+        if (_actionButtons is HBoxContainer actionBar)
+        {
+            actionBar.Position = new Vector2(0f, Size.Y - ActionBarHeight);
+            actionBar.Size     = new Vector2(Size.X, ActionBarHeight);
+        }
     }
 
     // ----- Construção programática da UI -----
 
     /// <summary>
-    /// Constrói toda a UI programaticamente (sem .tscn nesta fase).
-    /// Regra de layout: NUNCA posição fixa em pixels — sempre SetAnchorsPreset + offsets relativos.
-    /// O CombatHUD é filho de UILayer (CanvasLayer), que cobre a tela inteira.
+    /// Constrói a UI usando Position + Size absolutos — evita dependência de anchors
+    /// em relação a um Control pai que pode ter tamanho zero dentro de CanvasLayer.
+    /// Chamado apenas de _Ready(), após Size ter sido corrigido.
     /// </summary>
     private void BuildUI()
     {
-        // HUD raiz cobre a tela toda — ponto de referência para todos os filhos (anchors 0..1 = tela toda)
-        SetAnchorsPreset(LayoutPreset.FullRect);
-        OffsetLeft   = 0f;
-        OffsetTop    = 0f;
-        OffsetRight  = 0f;
-        OffsetBottom = 0f;
-
-        // ----- Painel superior: HP, turno (barra no topo, largura total) -----
-        var topBar = new HBoxContainer { Name = "TopBar" };
-        topBar.SetAnchorsPreset(LayoutPreset.TopWide);
-        topBar.OffsetLeft   = 0f;
-        topBar.OffsetTop    = 0f;
-        topBar.OffsetRight  = 0f;
-        topBar.OffsetBottom = 50f;       // 50px de altura
+        // ----- Barra superior: HP + turno -----
+        var topBar = new HBoxContainer
+        {
+            Name     = "TopBar",
+            Position = new Vector2(0f, 0f),
+            Size     = new Vector2(Size.X, TopBarHeight),
+        };
         topBar.AddThemeConstantOverride("separation", 20);
         AddChild(topBar);
 
-        _playerHpLabel = new Label { Text = "HP: --", Name = "PlayerHpLabel" };
+        _playerHpLabel = new Label { Text = "HP: --",      Name = "PlayerHpLabel" };
         topBar.AddChild(_playerHpLabel);
 
-        _turnLabel = new Label { Text = "...", Name = "TurnLabel" };
+        _turnLabel = new Label { Text = "...",             Name = "TurnLabel" };
         topBar.AddChild(_turnLabel);
 
         _enemyHpLabel = new Label { Text = "Inimigo: --", Name = "EnemyHpLabel" };
         topBar.AddChild(_enemyHpLabel);
 
-        // ----- Label de iniciativa (abaixo do topBar, canto superior esquerdo) -----
+        // ----- Label de iniciativa -----
         _initiativeLabel = new Label
         {
-            Text = "Iniciativa: --",
-            Name = "InitiativeLabel",
+            Text     = "Iniciativa: --",
+            Name     = "InitiativeLabel",
+            Position = new Vector2(10f, InitLabelTop),
+            Size     = new Vector2(400f, InitLabelHeight),
         };
-        _initiativeLabel.SetAnchorsPreset(LayoutPreset.TopLeft);
-        _initiativeLabel.OffsetLeft   = 10f;
-        _initiativeLabel.OffsetTop    = 55f;
-        _initiativeLabel.OffsetRight  = 410f;  // largura máxima do texto
-        _initiativeLabel.OffsetBottom = 80f;
         AddChild(_initiativeLabel);
 
-        // ----- Barra de ação: botões na base da tela, largura total -----
-        var actionBar = new HBoxContainer { Name = "ActionButtons" };
-        actionBar.SetAnchorsPreset(LayoutPreset.BottomWide);
-        actionBar.OffsetLeft   = 0f;
-        actionBar.OffsetTop    = -64f;  // 64px de altura a partir do rodapé
-        actionBar.OffsetRight  = 0f;
-        actionBar.OffsetBottom = 0f;
+        // ----- Barra de ação: base da tela, largura total -----
+        var actionBar = new HBoxContainer
+        {
+            Name     = "ActionButtons",
+            Position = new Vector2(0f, Size.Y - ActionBarHeight),
+            Size     = new Vector2(Size.X, ActionBarHeight),
+        };
         actionBar.AddThemeConstantOverride("separation", 8);
         AddChild(actionBar);
 
@@ -116,54 +144,56 @@ public partial class CombatHUD : Control
     {
         var button = new Button
         {
-            Text = label,
-            Name = label.Replace(" ", ""),
-            // CustomMinimumSize garante visibilidade no HBoxContainer com LayoutMode = 1
-            CustomMinimumSize = new Vector2(140f, 48f),
+            Text              = label,
+            Name              = label.Replace(" ", ""),
+            CustomMinimumSize = new Vector2(ButtonMinWidth, ButtonMinHeight),
         };
         _actionButtons.AddChild(button);
         return button;
     }
 
-    // ----- Wiring público (chamado pelo Plan 04) -----
+    // ----- Wiring público (chamado pelo Plan 04 após AddChild) -----
 
     /// <summary>
     /// Liga o CombatHUD ao CombatManager e ao mundo.
-    /// Deve ser chamado pelo Plan 04 após adicionar o CombatHUD à cena.
+    /// Chamado pelo WorldScene após UILayer.Instance.AddChild(_hud) — portanto _Ready() já rodou
+    /// e _actionButtons já existe. Se por alguma razão for chamado antes de _Ready(),
+    /// a flag _bindPending garante que ConnectSignals() rode no _Ready().
     /// </summary>
-    /// <param name="combatManager">O Node CombatManager que emite os signals.</param>
-    /// <param name="worldParent">Node2D pai no mundo — usado para posicionar FloatingLabels.</param>
     public void Bind(Node combatManager, Node2D worldParent)
     {
         _combatManager = combatManager;
-        _worldParent = worldParent;
+        _worldParent   = worldParent;
 
-        // ----- Conectar signals do CombatManager (Plan 01 contratos) -----
-        combatManager.Connect(CombatSignals.PlayerTurnStarted,
-            Callable.From(OnPlayerTurnStarted));
+        if (_actionButtons == null!)
+        {
+            // _Ready() ainda não rodou — adiar ConnectSignals (caso defensivo)
+            _bindPending = true;
+            return;
+        }
 
-        combatManager.Connect(CombatSignals.EnemyTurnStarted,
-            Callable.From(OnEnemyTurnStarted));
+        ConnectSignals();
+    }
 
-        combatManager.Connect(CombatSignals.HpChanged,
-            Callable.From<int, int>(OnHpChanged));
+    /// <summary>Conecta os signals do CombatManager e os botões. Requer que _actionButtons exista.</summary>
+    private void ConnectSignals()
+    {
+        var cm = _combatManager!;
 
-        combatManager.Connect(CombatSignals.InitiativeRolled,
-            Callable.From<bool>(OnInitiativeRolled));
-
-        combatManager.Connect(CombatSignals.CombatEnded,
-            Callable.From<bool>(OnCombatEnded));
-
-        // Signal extra de feedback de ataque declarado no CombatManager (Plan 02)
-        combatManager.Connect("AttackResolved",
+        cm.Connect(CombatSignals.PlayerTurnStarted,  Callable.From(OnPlayerTurnStarted));
+        cm.Connect(CombatSignals.EnemyTurnStarted,   Callable.From(OnEnemyTurnStarted));
+        cm.Connect(CombatSignals.HpChanged,          Callable.From<int, int>(OnHpChanged));
+        cm.Connect(CombatSignals.InitiativeRolled,   Callable.From<bool>(OnInitiativeRolled));
+        cm.Connect(CombatSignals.CombatEnded,        Callable.From<bool>(OnCombatEnded));
+        cm.Connect("AttackResolved",
             Callable.From<Vector2, int, bool, bool, bool, bool>(OnAttackResolved));
 
-        // ----- Conectar botões ao CombatManager via Call por string (D-02) -----
-        // Botões só ficam visíveis no turno do jogador — defesa T-05-09
-        GetActionButton("Atacar").Pressed += () => _combatManager.Call("OnAttackPressed");
-        GetActionButton("Descanso Curto").Pressed += () => _combatManager.Call("OnRestShortPressed");
-        GetActionButton("Fugir").Pressed += () => _combatManager.Call("OnFleePressed");
-        GetActionButton("Confirmar Ação").Pressed += () => _combatManager.Call("OnConfirmActionPressed");
+        GetActionButton("Atacar").Pressed         += () => _combatManager!.Call("OnAttackPressed");
+        GetActionButton("Descanso Curto").Pressed += () => _combatManager!.Call("OnRestShortPressed");
+        GetActionButton("Fugir").Pressed          += () => _combatManager!.Call("OnFleePressed");
+        GetActionButton("Confirmar Ação").Pressed += () => _combatManager!.Call("OnConfirmActionPressed");
+
+        _bindPending = false;
     }
 
     /// <summary>Recupera um botão do container de ações pelo texto do label.</summary>
@@ -175,7 +205,7 @@ public partial class CombatHUD : Control
                 return btn;
         }
         GD.PushError($"CombatHUD: botão '{label}' não encontrado em _actionButtons");
-        return new Button(); // fallback seguro — nunca deve ocorrer
+        return new Button(); // fallback seguro
     }
 
     // ----- Handlers de signals -----
@@ -198,12 +228,11 @@ public partial class CombatHUD : Control
     private void OnHpChanged(int playerHp, int enemyHp)
     {
         _playerHpLabel.Text = $"HP: {playerHp}";
-        _enemyHpLabel.Text = $"Inimigo: {enemyHp}";
+        _enemyHpLabel.Text  = $"Inimigo: {enemyHp}";
     }
 
     /// <summary>
     /// Iniciativa rolada — exibir ordem dos combatentes (D-03, D-10).
-    /// Estruturado como lista para expansão com múltiplos inimigos em Phase 7.
     /// </summary>
     private void OnInitiativeRolled(bool playerFirst)
     {
@@ -222,7 +251,7 @@ public partial class CombatHUD : Control
         _initiativeLabel.Text = "Iniciativa: " + string.Join(" → ", _initiativeOrder);
     }
 
-    /// <summary>Combate encerrado — ocultar botões e exibir resultado (D-16, D-17). Popups reais são do Plan 04.</summary>
+    /// <summary>Combate encerrado — ocultar botões (D-16, D-17). Popups reais são do Plan 04.</summary>
     private void OnCombatEnded(bool playerWon)
     {
         _actionButtons.Visible = false;
@@ -230,12 +259,12 @@ public partial class CombatHUD : Control
     }
 
     /// <summary>
-    /// Ataque resolvido — disparar FloatingLabel com cor e texto corretos (D-12, D-13, D-15).
+    /// Ataque resolvido — disparar FloatingLabel (D-12, D-13, D-15).
     /// Nunca exibe o valor do d20 — apenas o outcome (T-05-10, rolagem oculta D-20/D-23).
     /// </summary>
     private void OnAttackResolved(Vector2 worldPos, int amount, bool isCrit, bool isMiss,
         bool isSelfDamage, bool targetIsPlayer)
     {
-        FloatingLabel.ShowAttack(_worldParent, worldPos, amount, isCrit, isMiss, isSelfDamage, targetIsPlayer);
+        FloatingLabel.ShowAttack(_worldParent!, worldPos, amount, isCrit, isMiss, isSelfDamage, targetIsPlayer);
     }
 }
