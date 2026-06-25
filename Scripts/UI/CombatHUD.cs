@@ -37,56 +37,63 @@ public partial class CombatHUD : Control
 
     // ----- Construção programática da UI -----
 
-    /// <summary>Constrói toda a UI programaticamente (sem .tscn nesta fase).</summary>
+    /// <summary>
+    /// Constrói toda a UI programaticamente (sem .tscn nesta fase).
+    /// Regra de layout: NUNCA posição fixa em pixels — sempre SetAnchorsPreset + offsets relativos.
+    /// O CombatHUD é filho de UILayer (CanvasLayer), que cobre a tela inteira.
+    /// </summary>
     private void BuildUI()
     {
-        // Âncoras: cobrir toda a tela
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // HUD raiz cobre a tela toda — ponto de referência para todos os filhos (anchors 0..1 = tela toda)
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        OffsetLeft   = 0f;
+        OffsetTop    = 0f;
+        OffsetRight  = 0f;
+        OffsetBottom = 0f;
 
-        // ----- Painel superior: HP e informações de turno -----
-        var topPanel = new HBoxContainer
-        {
-            Name = "TopPanel",
-            LayoutMode = 1,
-        };
-        topPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
-        topPanel.AddThemeConstantOverride("separation", 20);
-        topPanel.OffsetBottom = 50;
-        AddChild(topPanel);
+        // ----- Painel superior: HP, turno (barra no topo, largura total) -----
+        var topBar = new HBoxContainer { Name = "TopBar" };
+        topBar.SetAnchorsPreset(LayoutPreset.TopWide);
+        topBar.OffsetLeft   = 0f;
+        topBar.OffsetTop    = 0f;
+        topBar.OffsetRight  = 0f;
+        topBar.OffsetBottom = 50f;       // 50px de altura
+        topBar.AddThemeConstantOverride("separation", 20);
+        AddChild(topBar);
 
         _playerHpLabel = new Label { Text = "HP: --", Name = "PlayerHpLabel" };
-        topPanel.AddChild(_playerHpLabel);
+        topBar.AddChild(_playerHpLabel);
 
         _turnLabel = new Label { Text = "...", Name = "TurnLabel" };
-        topPanel.AddChild(_turnLabel);
+        topBar.AddChild(_turnLabel);
 
         _enemyHpLabel = new Label { Text = "Inimigo: --", Name = "EnemyHpLabel" };
-        topPanel.AddChild(_enemyHpLabel);
+        topBar.AddChild(_enemyHpLabel);
 
-        // ----- Lista de iniciativa (abaixo do painel de HP) -----
+        // ----- Label de iniciativa (abaixo do topBar, canto superior esquerdo) -----
         _initiativeLabel = new Label
         {
             Text = "Iniciativa: --",
             Name = "InitiativeLabel",
-            LayoutMode = 1,
         };
-        _initiativeLabel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
-        _initiativeLabel.OffsetTop = 55;
-        _initiativeLabel.OffsetLeft = 10;
-        _initiativeLabel.OffsetRight = 400;
-        _initiativeLabel.OffsetBottom = 80;
+        _initiativeLabel.SetAnchorsPreset(LayoutPreset.TopLeft);
+        _initiativeLabel.OffsetLeft   = 10f;
+        _initiativeLabel.OffsetTop    = 55f;
+        _initiativeLabel.OffsetRight  = 410f;  // largura máxima do texto
+        _initiativeLabel.OffsetBottom = 80f;
         AddChild(_initiativeLabel);
 
-        // ----- Botões de ação no canto inferior (D-01, D-02) -----
-        _actionButtons = new HBoxContainer
-        {
-            Name = "ActionButtons",
-            LayoutMode = 1,
-        };
-        _actionButtons.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        _actionButtons.OffsetTop = -64; // altura mínima dos botões (48px) + margem
-        _actionButtons.AddThemeConstantOverride("separation", 10);
-        AddChild(_actionButtons);
+        // ----- Barra de ação: botões na base da tela, largura total -----
+        var actionBar = new HBoxContainer { Name = "ActionButtons" };
+        actionBar.SetAnchorsPreset(LayoutPreset.BottomWide);
+        actionBar.OffsetLeft   = 0f;
+        actionBar.OffsetTop    = -64f;  // 64px de altura a partir do rodapé
+        actionBar.OffsetRight  = 0f;
+        actionBar.OffsetBottom = 0f;
+        actionBar.AddThemeConstantOverride("separation", 8);
+        AddChild(actionBar);
+
+        _actionButtons = actionBar;
 
         // Quatro botões conforme D-01 e D-02
         AddActionButton("Atacar");
