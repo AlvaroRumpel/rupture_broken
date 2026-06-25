@@ -87,9 +87,9 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   4. Log exibe cada rolagem com contexto ("🎲 1d20+2=17 vs Def 12 → Acerto")
   5. Descanso curto recupera 1d6 HP; descanso longo recupera HP total
 **Plans**: 4 plans
-  - [ ] 05-01-PLAN.md — Camada POCO testável (CombatLogic, TurnState, EnemyAI, CombatSignals) + CombatState/RulesEngine
+  - [x] 05-01-PLAN.md — Camada POCO testável (CombatLogic, TurnState, EnemyAI, CombatSignals) + CombatState/RulesEngine
   - [ ] 05-02-PLAN.md — CombatManager Node (iniciativa, turnos, click-to-move, ataque, IA inimigo, vitória/derrota)
-  - [ ] 05-03-PLAN.md — Feedback visual: FloatingLabel + CombatHUD (botões, HP, turno, iniciativa)
+  - [x] 05-03-PLAN.md — Feedback visual: FloatingLabel + CombatHUD (botões, HP, turno, iniciativa)
   - [ ] 05-04-PLAN.md — Integração WorldScene + popups vitória/derrota + descanso longo (checkpoint)
 
 ### Phase 6: Habilidades e Poderes
