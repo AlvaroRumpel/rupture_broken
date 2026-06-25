@@ -28,6 +28,12 @@ public class TurnState
     /// <summary>HP atual do inimigo — espelho de CombatState.EnemyCurrentHp para conveniência do TurnSystem.</summary>
     public int EnemyCurrentHp { get; set; }
 
+    /// <summary>Estado de vantagem/desvantagem do jogador neste turno (DICE-02). None em Phase 5.</summary>
+    public CombatantAdvantage PlayerAdvantage { get; set; } = CombatantAdvantage.None;
+
+    /// <summary>Estado de vantagem/desvantagem do inimigo neste turno (DICE-02). None em Phase 5.</summary>
+    public CombatantAdvantage EnemyAdvantage { get; set; } = CombatantAdvantage.None;
+
     /// <summary>O jogador pode mover se ainda está na fase Moving e não esgotou o budget.</summary>
     public bool CanMove => Phase == TurnPhase.Moving && MovementUsed < MovementBudget;
 

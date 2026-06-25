@@ -3,6 +3,13 @@ using RuptureBroken.Systems;
 namespace RuptureBroken.Combat;
 
 /// <summary>
+/// Estado de vantagem/desvantagem de um combatente (DICE-02).
+/// None = 1d20; Advantage = 2d20 usa melhor; Disadvantage = 2d20 usa pior.
+/// Vantagem + Desvantagem simultâneos = cancela (ResolveAdvantage).
+/// </summary>
+public enum CombatantAdvantage { None, Advantage, Disadvantage }
+
+/// <summary>
 /// Lógica pura de combate Guri (POCO — sem dependência Godot).
 /// Recebe DiceRoller via construtor para resultados determinísticos em testes.
 /// </summary>
@@ -15,10 +22,23 @@ public class CombatLogic
     /// <summary>
     /// Resolve um ataque conforme regras Guri: 1d20 + attackMod vs defense.
     /// Natural 20 = crítico (dano dobrado). Natural 1 = fumble (auto-dano 1d4). (D-10, D-15, COMBAT-01)
+    /// Overload sem vantagem/desvantagem — mantido por compatibilidade com testes existentes.
     /// </summary>
     public AttackResult ResolveAttack(int attackMod, int defense, int damageDie)
+        => ResolveAttack(attackMod, defense, damageDie, CombatantAdvantage.None);
+
+    /// <summary>
+    /// Resolve um ataque aplicando vantagem ou desvantagem (DICE-02).
+    /// None = 1d20; Advantage = 2d20 melhor; Disadvantage = 2d20 pior.
+    /// </summary>
+    public AttackResult ResolveAttack(int attackMod, int defense, int damageDie, CombatantAdvantage advantage)
     {
-        int roll = _dice.Roll(20);
+        int roll = advantage switch
+        {
+            CombatantAdvantage.Advantage    => _dice.RollWithAdvantage(),
+            CombatantAdvantage.Disadvantage => _dice.RollWithDisadvantage(),
+            _                               => _dice.Roll(20),
+        };
         bool isCrit = roll == 20;
         bool isFumble = roll == 1;
         bool isHit = isCrit || (!isFumble && (roll + attackMod) >= defense);
@@ -28,6 +48,15 @@ public class CombatLogic
         else if (isHit)
             damage = _dice.Roll(damageDie) * (isCrit ? 2 : 1); // dobrado em crítico (COMBAT-02)
         return new AttackResult(roll, isHit, isCrit, isFumble, damage);
+    }
+
+    /// <summary>
+    /// Resolve o estado final de vantagem/desvantagem: se ambos ativos, cancela (DICE-02).
+    /// </summary>
+    public static CombatantAdvantage ResolveAdvantage(bool hasAdvantage, bool hasDisadvantage)
+    {
+        if (hasAdvantage == hasDisadvantage) return CombatantAdvantage.None;
+        return hasAdvantage ? CombatantAdvantage.Advantage : CombatantAdvantage.Disadvantage;
     }
 
     /// <summary>
