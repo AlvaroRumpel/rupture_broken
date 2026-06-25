@@ -32,6 +32,12 @@ public partial class CombatHUD : Control
 
     public override void _Ready()
     {
+        // Controls filhos de CanvasLayer começam com Size=Zero — o viewport não propaga tamanho
+        // automaticamente. Forçar Size = viewport e reconectar SizeChanged para responsividade.
+        var vp = GetViewport();
+        Size = vp.GetVisibleRect().Size;
+        vp.SizeChanged += () => Size = GetViewport().GetVisibleRect().Size;
+
         BuildUI();
     }
 
