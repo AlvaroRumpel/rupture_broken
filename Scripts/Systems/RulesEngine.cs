@@ -25,4 +25,15 @@ public static class RulesEngine
 
     public static int SkillBonus(CharacterData c, SkillDefinition skill)
         => HasSkill(c, skill) ? skill.Bonus : 0;
+
+    /// <summary>
+    /// Descanso longo: restaura HP máximo e reseta todos os usos de habilidades/magias. (REST-01, D-19)
+    /// </summary>
+    public static void RestLong(CombatState combat, CharacterData c)
+    {
+        combat.CurrentHp = CalculateMaxHp(c);
+        combat.AbilityUsesRemaining.Clear();
+        combat.SimpleSpellsRemaining = 3;
+        combat.StrongSpellsRemaining = 1;
+    }
 }
