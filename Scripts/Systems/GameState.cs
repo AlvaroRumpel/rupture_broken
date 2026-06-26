@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using RuptureBroken.Character;
 
@@ -15,6 +16,20 @@ public partial class GameState : Node
 
     // Cena atual para transições — mantido do Phase 1
     public string CurrentScene { get; set; } = "res://Scenes/WorldScene.tscn";
+
+    // ----- Transição de combate (cena separada — reverte D-20) -----
+
+    /// <summary>Posição do player na WorldScene a restaurar ao voltar do combate.</summary>
+    public Vector2 ReturnPlayerPosition { get; set; }
+
+    /// <summary>True quando há uma posição de retorno válida (setada ao entrar em combate).</summary>
+    public bool HasReturnPosition { get; set; }
+
+    /// <summary>Node name do inimigo que disparou o combate atual (p/ remover na vitória).</summary>
+    public string PendingEnemyId { get; set; } = "";
+
+    /// <summary>Inimigos já derrotados — não respawnam ao voltar à WorldScene.</summary>
+    public HashSet<string> DefeatedEnemyIds { get; } = new();
 
     public override void _Ready()
     {

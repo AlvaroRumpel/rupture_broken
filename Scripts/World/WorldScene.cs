@@ -8,7 +8,11 @@ namespace RuptureBroken.World;
 
 /// <summary>
 /// Script da WorldScene: gera arena 10×10 procedural, assina o signal CombatTriggered
-/// do EnemyController e orquestra o wiring de combate (Plan 04).
+/// do EnemyController e transiciona para a CombatScene separada quando o player entra no aggro.
+///
+/// Combate é cena separada (CombatScene.tscn — reverte D-20). Ao disparar, salva estado de
+/// retorno em GameState e troca de cena via SceneManager. Ao voltar, restaura posição do player
+/// e remove inimigos derrotados.
 ///
 /// Source IDs do TileSet (configurados manualmente no editor Godot, Plan 03 checkpoint):
 ///   FloorSourceId = 0 — piso passável (sem physics layer)
@@ -18,10 +22,6 @@ public partial class WorldScene : Node2D
 {
     private TileMapLayer _tileMap = null!;
     private EnemyController _enemy = null!;
-
-    // Referências de combate (criadas em OnCombatTriggered, destruídas em ReturnToExploration)
-    private CombatManager? _combat;
-    private CombatHUD? _hud;
 
     // Botão de Descanso Longo (exploração) — REST-01, D-19
     private Button? _restLongButton;
@@ -44,8 +44,18 @@ public partial class WorldScene : Node2D
 
         GenerateArena();
 
-        // Assinar signal de combate (sem payload — Pitfall 1)
-        _enemy.CombatTriggered += OnCombatTriggered;
+        // Inimigo derrotado não respawna ao voltar do combate
+        if (GameState.Instance.DefeatedEnemyIds.Contains(_enemy.Name))
+        {
+            _enemy.QueueFree();
+        }
+        else
+        {
+            // Assinar signal de combate (sem payload — Pitfall 1)
+            _enemy.CombatTriggered += OnCombatTriggered;
+        }
+
+        RestorePlayerOnReturn();
 
         // Botão de Descanso Longo na exploração (REST-01, D-19)
         _restLongButton = new Button
@@ -64,6 +74,35 @@ public partial class WorldScene : Node2D
         _restLongButton.Pressed += OnRestLong;
         UILayer.Instance.AddChild(_restLongButton);
         UILayer.Instance.SetHudVisible(true);
+    }
+
+    public override void _ExitTree()
+    {
+        // Botão vive no UILayer persistente — limpar ao trocar de cena (evita vazar p/ CombatScene)
+        _restLongButton?.QueueFree();
+        _restLongButton = null;
+    }
+
+    /// <summary>
+    /// Ao voltar do combate: restaura a posição do player. Se o inimigo continua vivo
+    /// (caso de fuga), empurra o player para fora do raio de aggro p/ evitar re-trigger imediato.
+    /// </summary>
+    private void RestorePlayerOnReturn()
+    {
+        if (!GameState.Instance.HasReturnPosition) return;
+        GameState.Instance.HasReturnPosition = false;
+
+        var player = GetNode<CharacterBody2D>("Player");
+        player.GlobalPosition = GameState.Instance.ReturnPlayerPosition;
+
+        // Inimigo ainda vivo = foi fuga → reposicionar player fora do aggro
+        bool enemyAlive = IsInstanceValid(_enemy) && !_enemy.IsQueuedForDeletion();
+        if (enemyAlive)
+        {
+            Vector2 away = player.GlobalPosition - _enemy.GlobalPosition;
+            if (away.Length() < 1f) away = Vector2.Right;
+            player.GlobalPosition = _enemy.GlobalPosition + away.Normalized() * (_enemy.AggroRadius + 48f);
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -109,86 +148,24 @@ public partial class WorldScene : Node2D
     }
 
     // -----------------------------------------------------------------------
-    // Wiring de combate (D-20, D-21)
+    // Transição para combate (cena separada — reverte D-20)
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Handler do signal CombatTriggered. Instancia CombatManager e CombatHUD,
-    /// faz o wiring e inicia o combate (Plan 04).
+    /// Handler do signal CombatTriggered. Salva estado de retorno em GameState e
+    /// transiciona para a CombatScene separada via SceneManager.
     /// </summary>
     private void OnCombatTriggered()
     {
         var player = GetNode<CharacterBody2D>("Player");
 
-        // CombatManager como filho da WorldScene (coordenadas de mundo)
-        _combat = new CombatManager();
-        AddChild(_combat);
+        GameState.Instance.ReturnPlayerPosition = player.GlobalPosition;
+        GameState.Instance.HasReturnPosition    = true;
+        GameState.Instance.PendingEnemyId       = _enemy.Name;
 
-        // CombatHUD no CanvasLayer persistente (D-21)
-        _hud = new CombatHUD();
-        UILayer.Instance.AddChild(_hud);
-        _hud.Bind(_combat, this); // worldParent = WorldScene para FloatingLabels
-
-        // Ocultar botão de descanso longo durante o combate (D-19, T-05-12)
-        if (_restLongButton != null)
-            _restLongButton.Visible = false;
-
-        // Conectar signal de fim de combate
-        _combat.Connect("CombatEnded", Callable.From<bool>(OnCombatEnded));
-
-        // Disparar iniciativa + primeiro turno (Initialize desabilita WASD internamente)
-        _combat.Initialize(_tileMap, player, _enemy);
-    }
-
-    /// <summary>
-    /// Handler do signal CombatEnded emitido pelo CombatManager.
-    /// Fuga: ReturnToExploration direto (sem popup).
-    /// Vitória: popup "Vitória!" → QueueFree do inimigo após confirmar (Pitfall 7 / T-05-13).
-    /// Derrota: popup "Derrota!" → ReloadCurrentScene com HP resetado (D-17 / T-05-14).
-    /// </summary>
-    private void OnCombatEnded(bool playerWon)
-    {
-        // Fuga: encerra sem popup de derrota — volta direto à exploração
-        if (_combat != null && _combat.LastCombatWasFlee)
-        {
-            ReturnToExploration();
-            return;
-        }
-
-        CombatEndPopup.Show(UILayer.Instance, playerWon, () =>
-        {
-            if (playerWon)
-            {
-                _enemy.QueueFree();       // Pitfall 7 / T-05-13 — só após fechar popup
-                ReturnToExploration();
-            }
-            else
-            {
-                // D-17 / T-05-14: resetar HP ANTES de recarregar a cena
-                GameState.Instance.Combat.CurrentHp =
-                    RulesEngine.CalculateMaxHp(GameState.Instance.Character!);
-                GetTree().ReloadCurrentScene();
-            }
-        });
-    }
-
-    /// <summary>
-    /// Limpa CombatManager e CombatHUD, reabilita WASD e exibe botão de descanso longo.
-    /// </summary>
-    private void ReturnToExploration()
-    {
-        _hud?.QueueFree();
-        _hud = null;
-
-        _combat?.QueueFree();
-        _combat = null;
-
-        GameState.Instance.Combat.IsInCombat = false;
-        GetNode<CharacterBody2D>("Player").SetPhysicsProcess(true); // reabilita WASD
-
-        // Reexibir botão de descanso longo (D-19)
-        if (_restLongButton != null)
-            _restLongButton.Visible = true;
+        // CallDeferred: signal vem de body_entered (physics callback) — trocar de cena ali
+        // remove CollisionObjects durante a callback (erro). Deferir até o fim do frame.
+        SceneManager.Instance.CallDeferred(nameof(SceneManager.GoTo), "res://Scenes/CombatScene.tscn");
     }
 
     // -----------------------------------------------------------------------

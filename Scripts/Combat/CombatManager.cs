@@ -28,7 +28,6 @@ public partial class CombatManager : Node
     // Constantes de grid (devem coincidir com WorldScene)
     // -----------------------------------------------------------------------
 
-    private const int GridSize     = 10;
     private const int WallSourceId = 1;
 
     // -----------------------------------------------------------------------
@@ -37,6 +36,12 @@ public partial class CombatManager : Node
 
     [Signal] public delegate void PlayerTurnStartedEventHandler();
     [Signal] public delegate void EnemyTurnStartedEventHandler();
+
+    /// <summary>Emitido após o player concluir um movimento — CombatScene repinta os highlights.</summary>
+    [Signal] public delegate void PlayerMovedEventHandler();
+
+    /// <summary>Emitido ao entrar/sair do modo mira (Atacar → selecionar alvo). CombatScene destaca alvos.</summary>
+    [Signal] public delegate void TargetingChangedEventHandler(bool active);
     [Signal] public delegate void HpChangedEventHandler(int playerHp, int enemyHp);
     [Signal] public delegate void InitiativeRolledEventHandler(bool playerFirst);
     [Signal] public delegate void CombatEndedEventHandler(bool playerWon);
@@ -65,6 +70,12 @@ public partial class CombatManager : Node
     private TileMapLayer     _tileMap = null!;
     private EnemyController  _enemy  = null!;
     private CharacterBody2D  _player = null!;
+
+    /// <summary>True enquanto o player caminha (Tween) — bloqueia novos cliques de movimento.</summary>
+    private bool _isMoving;
+
+    /// <summary>True após clicar "Atacar" e antes de escolher o alvo — clique seleciona quem atacar.</summary>
+    private bool _awaitingTarget;
 
     /// <summary>
     /// Flag que distingue fuga de derrota real ao emitir CombatEnded(false).
@@ -130,6 +141,7 @@ public partial class CombatManager : Node
 
     private void BeginPlayerTurn()
     {
+        _awaitingTarget = false;
         _state.BeginPlayerTurn();
         EmitSignal(SignalName.PlayerTurnStarted);
     }
@@ -138,77 +150,112 @@ public partial class CombatManager : Node
     // Input: click-to-move (D-04, D-06, D-08) — Pitfall 1: ToLocal antes de LocalToMap
     // -----------------------------------------------------------------------
 
-    public override void _UnhandledInput(InputEvent @event)
+    public override void _Input(InputEvent @event)
     {
         if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
             return;
+        if (_state is null) return;
+
+        // Não processar ao clicar sobre um botão do HUD (Atacar/Fugir/etc.)
+        if (GetViewport().GuiGetHoveredControl() is BaseButton) return;
+
+        Vector2I clicked = _tileMap.LocalToMap(_tileMap.GetLocalMousePosition());
+
+        // Modo mira: clique escolhe o alvo (ou cancela)
+        if (_awaitingTarget)
+        {
+            EndTargeting();
+            if (clicked == GetEnemyCell() && IsEnemyAdjacent())
+                PlayerAttack();
+            return;
+        }
 
         // Guard de fase: ignora clicks quando não é fase de movimento (T-05-06)
         if (!_state.CanMove)
             return;
 
-        // Pitfall 1: SEMPRE converter global → local antes de LocalToMap
-        // GetViewport().GetMousePosition() = posição global do mouse (Node não tem GetGlobalMousePosition)
-        Vector2 local   = _tileMap.ToLocal(GetViewport().GetMousePosition());
-        Vector2I clicked = _tileMap.LocalToMap(local);
-
-        TryMoveOneStep(clicked);
+        TryMoveTo(clicked);
     }
 
     /// <summary>
-    /// Tenta mover o jogador um tile adjacente consumindo 1 de budget.
-    /// Permite mover apenas para célula adjacente à posição atual (1 tile por click — D-04).
+    /// Move o jogador até qualquer tile alcançável dentro do budget restante (D-04, D-05).
+    /// Caminha tile-a-tile via Tween; consome MovementUsed = comprimento do caminho.
+    /// Ignora cliques em tiles inalcançáveis (fora do budget, atrás de parede).
     /// </summary>
-    private void TryMoveOneStep(Vector2I target)
+    private void TryMoveTo(Vector2I target)
     {
-        Vector2I currentCell = GetPlayerCell();
-        GridCell playerGrid  = ToGrid(currentCell);
-        GridCell targetGrid  = ToGrid(target);
+        if (_isMoving) return; // ignora cliques durante animação de caminhada
 
-        // Só permite mover para tile adjacente, passável e dentro do budget
-        if (!EnemyAI.IsAdjacentTo(playerGrid, targetGrid)) return;
-        if (!IsWalkable(target))                            return;
-        if (_state.MovementUsed >= _state.MovementBudget)  return;
+        int remaining = _state.MovementBudget - _state.MovementUsed;
+        if (remaining <= 0) return;
 
-        // Mover player para o centro do tile alvo (Pergunta Aberta 3)
-        _player.GlobalPosition = _tileMap.ToGlobal(_tileMap.MapToLocal(target));
-        _state.MovementUsed++;
+        GridCell playerGrid = ToGrid(GetPlayerCell());
+        GridCell targetGrid = ToGrid(target);
+
+        var path = EnemyAI.FindPath(playerGrid, targetGrid, remaining, IsWalkable);
+        if (path.Count == 0) return; // inalcançável
+
+        _state.MovementUsed += path.Count;
+        AnimateMove(path);
+    }
+
+    /// <summary>
+    /// Anima o player ao longo do caminho (1 tile a cada ~0.12s) e emite PlayerMoved ao terminar
+    /// para o CombatScene repintar os highlights de alcance.
+    /// </summary>
+    private async void AnimateMove(System.Collections.Generic.List<GridCell> path)
+    {
+        _isMoving = true;
+        foreach (var cell in path)
+        {
+            _player.GlobalPosition = _tileMap.ToGlobal(_tileMap.MapToLocal(new Vector2I(cell.X, cell.Y)));
+            await ToSignal(GetTree().CreateTimer(0.12f), SceneTreeTimer.SignalName.Timeout);
+        }
+        _isMoving = false;
 
         // Budget esgotado: transição para fase de ação
         if (_state.MovementUsed >= _state.MovementBudget)
             _state.Phase = TurnPhase.Acting;
+
+        EmitSignal(SignalName.PlayerMoved);
     }
 
     // -----------------------------------------------------------------------
     // Métodos públicos para o HUD (Plan 03) acionar via botões (D-01, D-02)
     // -----------------------------------------------------------------------
 
-    /// <summary>
-    /// Botão "Confirmar Ação": encerra fase de movimento mesmo com budget restante (D-08).
-    /// Se o jogador ainda pode agir, tenta atacar; caso contrário encerra o turno.
-    /// </summary>
     public void OnConfirmActionPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
-        if (_state.CanAct)
-            PlayerAttack();
-        else
-            EndPlayerTurn();
+        EndPlayerTurn();
     }
 
-    /// <summary>Botão "Atacar": tenta atacar o inimigo se adjacente (D-07, D-09, COMBAT-02).</summary>
+    /// <summary>
+    /// Botão "Atacar": entra em modo mira (D-07, D-09, COMBAT-02). Só destaca alvos atacáveis;
+    /// o player então clica em quem atacar. Sem alvo adjacente → não faz nada.
+    /// </summary>
     public void OnAttackPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
-        if (!_state.CanAct) return;
-        PlayerAttack();
+        if (!_state.CanAct || _state.HasActed) return;
+        if (!IsEnemyAdjacent()) return; // nenhum alvo no alcance
+
+        _awaitingTarget = true;
+        EmitSignal(SignalName.TargetingChanged, true);
+    }
+
+    private void EndTargeting()
+    {
+        if (!_awaitingTarget) return;
+        _awaitingTarget = false;
+        EmitSignal(SignalName.TargetingChanged, false);
     }
 
     /// <summary>Botão "Descanso Curto": cura 1d6 HP e consome a ação do turno (D-18, REST-01).</summary>
     public void OnRestShortPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
-        if (!_state.CanAct) return;
+        if (!_state.CanAct || _state.HasActed) return;
 
         int healed = _logic.RestShort();
         int maxHp  = RulesEngine.CalculateMaxHp(GameState.Instance.Character!);
@@ -219,11 +266,10 @@ public partial class CombatManager : Node
             GameState.Instance.Combat.CurrentHp,
             _state.EnemyCurrentHp);
 
-        // Label de cura flutuante (targetIsPlayer=true, isMiss=false, isSelfDamage=false)
         EmitSignal(SignalName.AttackResolved,
             _player.GlobalPosition, healed, false, false, false, true);
 
-        EndPlayerTurn();
+        _state.HasActed = true;
     }
 
     /// <summary>
@@ -267,11 +313,7 @@ public partial class CombatManager : Node
 
         // Adjacência obrigatória para ataque corpo a corpo (D-09)
         if (!EnemyAI.IsAdjacentTo(ToGrid(playerCell), ToGrid(enemyCell)))
-        {
-            // Sem alcance — apenas encerra turno
-            EndPlayerTurn();
             return;
-        }
 
         int atkMod = RulesEngine.GetAttributeModifier(
             GameState.Instance.Character!, AttributeType.Forca);
@@ -318,11 +360,12 @@ public partial class CombatManager : Node
             return;
         }
 
-        EndPlayerTurn();
+        _state.HasActed = true;
     }
 
     private void EndPlayerTurn()
     {
+        _awaitingTarget = false;
         _state.Phase = TurnPhase.EnemyTurn;
         EmitSignal(SignalName.EnemyTurnStarted);
         StartEnemyTurn();
@@ -435,21 +478,66 @@ public partial class CombatManager : Node
     private static GridCell ToGrid(Vector2I v) => new GridCell(v.X, v.Y);
 
     // -----------------------------------------------------------------------
+    // Queries públicas para highlights de movimento (CombatScene)
+    // -----------------------------------------------------------------------
+
+    /// <summary>Célula atual do player (tile coords).</summary>
+    public Vector2I GetPlayerCellPublic() => GetPlayerCell();
+
+    /// <summary>Célula atual do inimigo (tile coords).</summary>
+    public Vector2I GetEnemyCellPublic() => GetEnemyCell();
+
+    /// <summary>True se o inimigo está adjacente ao player (atacável neste turno).</summary>
+    public bool IsEnemyAdjacent()
+        => EnemyAI.IsAdjacentTo(ToGrid(GetPlayerCell()), ToGrid(GetEnemyCell()));
+
+    /// <summary>
+    /// Células dos alvos atacáveis (adjacentes). Hoje 0 ou 1 (inimigo único);
+    /// forward-compat para múltiplos inimigos na Phase 7.
+    /// </summary>
+    public System.Collections.Generic.List<Vector2I> GetAttackableCells()
+    {
+        var result = new System.Collections.Generic.List<Vector2I>();
+        if (IsEnemyAdjacent())
+            result.Add(GetEnemyCell());
+        return result;
+    }
+
+    /// <summary>
+    /// Tiles alcançáveis pelo player dentro do budget restante (p/ pintar highlights).
+    /// Vazio se não for fase de movimento ou já caminhando.
+    /// </summary>
+    public System.Collections.Generic.List<Vector2I> GetReachableCells()
+    {
+        var result = new System.Collections.Generic.List<Vector2I>();
+        if (_state is null || !_state.CanMove || _isMoving) return result;
+
+        int remaining = _state.MovementBudget - _state.MovementUsed;
+        if (remaining <= 0) return result;
+
+        var cells = EnemyAI.ReachableCells(ToGrid(GetPlayerCell()), remaining, IsWalkable);
+        foreach (var cell in cells.Keys)
+            result.Add(new Vector2I(cell.X, cell.Y));
+        return result;
+    }
+
+    // -----------------------------------------------------------------------
     // Walkability
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Célula passável para o jogador: dentro dos limites, sem parede, sem inimigo.
+    /// Célula passável para o jogador: tile de piso existente, sem parede, sem inimigo.
+    /// Usa existência de tile (GetCellSourceId == -1 = fora da arena) p/ funcionar em qualquer tamanho.
     /// </summary>
-    private bool IsWalkable(Vector2I cell)
+    private bool IsWalkable(GridCell gc)
     {
-        if (cell.X < 0 || cell.X >= GridSize) return false;
-        if (cell.Y < 0 || cell.Y >= GridSize) return false;
-        if (_tileMap.GetCellSourceId(cell) == WallSourceId) return false;
+        var cell = new Vector2I(gc.X, gc.Y);
+        int source = _tileMap.GetCellSourceId(cell);
+        if (source == -1) return false;            // fora da arena (sem tile)
+        if (source == WallSourceId) return false;  // parede
 
         // Célula do inimigo bloqueada (não sobreposição — T-05-06)
-        Vector2I enemyCell = GetEnemyCell();
-        if (cell == enemyCell) return false;
+        if (cell == GetEnemyCell()) return false;
 
         return true;
     }
@@ -461,13 +549,12 @@ public partial class CombatManager : Node
     private bool IsWalkableForEnemy(GridCell gc)
     {
         var cell = new Vector2I(gc.X, gc.Y);
-        if (cell.X < 0 || cell.X >= GridSize) return false;
-        if (cell.Y < 0 || cell.Y >= GridSize) return false;
-        if (_tileMap.GetCellSourceId(cell) == WallSourceId) return false;
+        int source = _tileMap.GetCellSourceId(cell);
+        if (source == -1) return false;            // fora da arena
+        if (source == WallSourceId) return false;  // parede
 
         // Bloqueia célula do jogador
-        Vector2I playerCell = GetPlayerCell();
-        if (cell == playerCell) return false;
+        if (cell == GetPlayerCell()) return false;
 
         return true;
     }

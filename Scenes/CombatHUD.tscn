@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://dogrwa0isyt73"]
+
+[ext_resource type="Script" uid="uid://b1r81dublouq7" path="res://Scripts/UI/CombatHUD.cs" id="1_combat_hud_script"]
+
+[node name="CombatHUD" type="Control" unique_id=1199971229]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_combat_hud_script")
+
+[node name="TopBar" type="HBoxContainer" parent="." unique_id=437418555]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 50.0
+grow_horizontal = 2
+theme_override_constants/separation = 20
+
+[node name="PlayerHpLabel" type="Label" parent="TopBar" unique_id=409927690]
+layout_mode = 2
+text = "HP: --"
+
+[node name="TurnLabel" type="Label" parent="TopBar" unique_id=1120929132]
+layout_mode = 2
+text = "..."
+
+[node name="EnemyHpLabel" type="Label" parent="TopBar" unique_id=729463744]
+layout_mode = 2
+text = "Inimigo: --"
+
+[node name="InitiativeLabel" type="Label" parent="." unique_id=1116482297]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 52.0
+offset_bottom = 78.0
+grow_horizontal = 2
+text = "Iniciativa: --"
+
+[node name="ActionButtons" type="HBoxContainer" parent="." unique_id=1358975231]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -64.0
+offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 8

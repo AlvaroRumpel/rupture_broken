@@ -40,12 +40,16 @@ public class TurnState
     /// <summary>O jogador pode agir (atacar/usar habilidade) em Moving ou Acting. (D-02)</summary>
     public bool CanAct => Phase is TurnPhase.Moving or TurnPhase.Acting;
 
+    /// <summary>Verdadeiro após o jogador usar sua ação (ataque ou descanso curto) neste turno.</summary>
+    public bool HasActed { get; set; }
+
     /// <summary>
     /// Inicia o turno do jogador: zera MovementUsed e retorna à fase Moving. (Pitfall 2)
     /// </summary>
     public void BeginPlayerTurn()
     {
         MovementUsed = 0;
-        Phase = TurnPhase.Moving;
+        HasActed     = false;
+        Phase        = TurnPhase.Moving;
     }
 }
