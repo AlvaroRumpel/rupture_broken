@@ -29,7 +29,7 @@ expected: botão dourado ✓ → próximo ataque com +1d4 dano
 result: [pending]
 
 ### 5. Humano — Determinação Humana
-expected: botão dourado ✓ → próximo ataque com +2 no roll
+expected: botão dourado ✓ → próximo ataque com +2 no roll. Após usar Determinação Humana e VENCER o combate, iniciar novo combate: o botão Determinação Humana deve permanecer (Usado)/indisponível (1x/descanso longo, RACE-01) — diferente das outras habilidades que voltam disponíveis.
 result: [pending]
 
 ### 6. Elfo — Reflexo Élfico (janela reativa)
@@ -45,11 +45,11 @@ expected: +4 automático no 1º ataque, sem botão visível
 result: [pending]
 
 ### 9. Reset por combate
-expected: vencer combate → novo combate → botões "(Usado)" voltam disponíveis
+expected: vencer combate → novo combate → botões "(Usado)" voltam disponíveis. EXCEÇÃO: Determinação Humana (Humano) NÃO volta disponível entre combates — só após Descanso Longo (RACE-01).
 result: [pending]
 
 ### 10. Reset por descanso longo
-expected: gastar magias → "Descanso Longo" no mapa → Magia Simples volta 3/3, Forte 1/1
+expected: gastar magias → "Descanso Longo" no mapa → Magia Simples volta 3/3, Forte 1/1. Determinação Humana também volta disponível após o Descanso Longo.
 result: [pending]
 
 ## Summary
