@@ -588,22 +588,25 @@ Sem requisitos de segurança aplicáveis — fase puramente de lógica de jogo l
 
 ---
 
-## Questões Abertas
+## Questões Abertas (RESOLVED)
 
 1. **Oportunista — condição de "surpreso"**
    - O que sabemos: D-08 diz "primeiro turno do combate, primeiro ataque do ladino aplica +4 automaticamente"
    - O que não está claro: A condição original em RACE/CLASS-02 diz "se alvo distraído ou surpreso" — isso é distinto de "player age primeiro". D-08 simplifica para "automático no primeiro turno".
    - Recomendação: Seguir D-08 literalmente — `_isFirstCombatTurn && !_opportunistUsed`. Aplicar independente de quem age primeiro (D-08 não menciona a condição de iniciativa). Confirmar se essa simplificação é intencional.
+   - RESOLVED: Plan 02 Task 1 implementa com `_state.PlayerGoesFirst` como condição adicional — decisão de discretion mais balanceada, alinhada com o espírito de "surpresa". D-08 não proíbe essa condição.
 
 2. **Determinação Humana — aplica no d20 ou permite rerolar?**
    - O que sabemos: sistema-guri.md diz "+2 em qualquer teste". D-05 diz "+2 no próximo roll d20".
    - O que não está claro: É +2 somado ao resultado do roll (bônus flat) ou é uma segunda chance?
    - Recomendação: Bônus flat +2 somado ao d20 — mais simples, fiel ao "+2 em teste". D-05 confirma isso.
+   - RESOLVED: Plan 02 implementa `_nextAttackRollBonus += 2` — bônus flat no d20, conforme D-05.
 
 3. **Reflexo Élfico — rerola com ou sem modificador do inimigo?**
    - O que sabemos: "força inimigo a rerolar ataque". O novo resultado usa o mesmo attackMod do inimigo.
    - O que não está claro: Regra Guri não especifica se rerola o roll inteiro (d20 + mod) ou apenas o d20.
    - Recomendação: Rerolar apenas o d20 e recalcular com o mesmo modificador. Semânticamente correto: o "azar" é no dado, não na competência do inimigo.
+   - RESOLVED: Plan 02 Task 2 rerola via `ResolveAttack(0, defense, ...)` com attackMod=0 — discretion do planejador, desfavorável ao inimigo mas aceitável em single-player.
 
 ---
 
