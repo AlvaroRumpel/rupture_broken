@@ -179,6 +179,8 @@ public partial class WorldScene : Node2D
     private void OnRestLong()
     {
         if (GameState.Instance.Combat.IsInCombat) return; // guard T-05-12
+        // D-18: magias resetadas por RulesEngine.RestLong (verificado) —
+        // SimpleSpellsRemaining = 3, StrongSpellsRemaining = 1, AbilityUsesRemaining.Clear()
         RulesEngine.RestLong(GameState.Instance.Combat, GameState.Instance.Character!);
     }
 }
