@@ -118,11 +118,11 @@ Build succeeded.
 
 Acceptance criteria Task 1 e Task 2: PASS (verificados via grep nas linhas do CombatHUD.cs).
 
-## Task 3: Aguardando Verificação Humana
+## Task 3: Verificação Humana Diferida
 
-**Status:** Checkpoint `human-verify` — aguardando aprovação do usuário.
+**Status:** Diferida — registrada em `06-HUMAN-UAT.md` no branch principal.
 
-As 8 habilidades funcionam no CombatManager (Plan 02), mas a UI agora as expõe. A verificação visual/interativa (janela reativa congela o jogo, botões mudam de estado, contadores decrementam) só é possível jogando.
+O teste humano das 8 habilidades (janela reativa, estados de botão, contadores, resets) foi diferido para execução posterior. As Tasks 1 e 2 estão completas e commitadas. A verificação visual/interativa só é possível jogando.
 
 ## Deviations from Plan
 
