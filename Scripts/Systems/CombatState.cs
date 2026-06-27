@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RuptureBroken.Systems;
 
@@ -17,8 +18,28 @@ public class CombatState
     public bool IsInCombat { get; set; }
 
     /// <summary>
-    /// Reseta poderes ResetOn.Combat: limpa AbilityUsesRemaining.
-    /// Contadores de magia (SimpleSpellsRemaining, StrongSpellsRemaining) são ResetOn.LongRest — não tocados aqui. (D-15)
+    /// Chaves de AbilityUsesRemaining cujo poder é ResetOn.LongRest.
+    /// Estas NÃO são limpas por combate — só pelo descanso longo (RulesEngine.RestLong).
+    /// Atualmente apenas Determinação Humana (RACE-01, HumanDetermination.cs => ResetOn.LongRest).
     /// </summary>
-    public void ResetCombatAbilities() => AbilityUsesRemaining.Clear();
+    private static readonly HashSet<string> LongRestAbilityKeys = new()
+    {
+        "Determinação Humana"
+    };
+
+    /// <summary>
+    /// Reseta poderes ResetOn.Combat: remove de AbilityUsesRemaining apenas as chaves
+    /// que NÃO são ResetOn.LongRest. Preserva Determinação Humana (RACE-01, 1x/descanso longo)
+    /// entre combates — chamado por CombatManager.Initialize() a cada combate.
+    /// Contadores de magia (SimpleSpellsRemaining, StrongSpellsRemaining) são ResetOn.LongRest
+    /// e não vivem neste dicionário — não tocados aqui. (D-15, fix RACE-01)
+    /// </summary>
+    public void ResetCombatAbilities()
+    {
+        var combatKeys = AbilityUsesRemaining.Keys
+            .Where(k => !LongRestAbilityKeys.Contains(k))
+            .ToList();
+        foreach (var key in combatKeys)
+            AbilityUsesRemaining.Remove(key);
+    }
 }
