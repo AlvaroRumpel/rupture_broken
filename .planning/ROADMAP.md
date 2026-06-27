@@ -101,10 +101,11 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   2. Cada habilidade de classe ativa e aplica efeito correto (ex: Golpe Poderoso +3 dano)
   3. Cooldowns por combate resetam entre combates; por descanso longo resetam no descanso
   4. UI exibe estado de disponibilidade de cada poder (disponível / usado)
-**Plans**: 3 plans
-  - [ ] 06-01-PLAN.md — Camada POCO testável: AbilityResolver + overload ResolveAttack (rollBonus/damageBonus) + ResetCombatAbilities + testes xUnit
-  - [ ] 06-02-PLAN.md — Integração CombatManager: 8 habilidades inline (buffs, ofensivos em modo mira, magias, Oportunista, janela reativa)
-  - [ ] 06-03-PLAN.md — CombatHUD seção Habilidades + janela reativa UI + reset de magias no descanso longo (checkpoint)
+**Plans**: 4 plans
+  - [x] 06-01-PLAN.md — Camada POCO testável: AbilityResolver + overload ResolveAttack (rollBonus/damageBonus) + ResetCombatAbilities + testes xUnit
+  - [x] 06-02-PLAN.md — Integração CombatManager: 8 habilidades inline (buffs, ofensivos em modo mira, magias, Oportunista, janela reativa)
+  - [x] 06-03-PLAN.md — CombatHUD seção Habilidades + janela reativa UI + reset de magias no descanso longo (checkpoint)
+  - [ ] 06-04-PLAN.md — Gap closure RACE-01: ResetCombatAbilities filtra ResetOn.Combat, preserva Determinação Humana entre combates + testes xUnit
 
 ### Phase 7: Inimigos e AI
 **Goal**: 4 tiers de inimigo com stats Guri e AI básica atacam no turno deles.
