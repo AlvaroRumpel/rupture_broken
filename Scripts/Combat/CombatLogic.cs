@@ -32,6 +32,16 @@ public class CombatLogic
     /// None = 1d20; Advantage = 2d20 melhor; Disadvantage = 2d20 pior.
     /// </summary>
     public AttackResult ResolveAttack(int attackMod, int defense, int damageDie, CombatantAdvantage advantage)
+        => ResolveAttack(attackMod, defense, damageDie, advantage, rollBonus: 0, damageBonus: 0);
+
+    /// <summary>
+    /// Resolve um ataque com bônus adicionais no roll d20 e no dano (RACE-01, CLASS-01, RACE-04).
+    /// rollBonus soma ao d20 antes de comparar com Defesa (ex: Determinação Humana +2).
+    /// damageBonus soma ao dano base, incluído no multiplicador de crítico (ex: Golpe Poderoso +3).
+    /// rollBonus NÃO afeta detecção de crítico (nat20) nem fumble (nat1).
+    /// </summary>
+    public AttackResult ResolveAttack(int attackMod, int defense, int damageDie,
+        CombatantAdvantage advantage, int rollBonus, int damageBonus)
     {
         int roll = advantage switch
         {
@@ -39,14 +49,14 @@ public class CombatLogic
             CombatantAdvantage.Disadvantage => _dice.RollWithDisadvantage(),
             _                               => _dice.Roll(20),
         };
-        bool isCrit = roll == 20;
+        bool isCrit   = roll == 20;
         bool isFumble = roll == 1;
-        bool isHit = isCrit || (!isFumble && (roll + attackMod) >= defense);
+        bool isHit    = isCrit || (!isFumble && (roll + attackMod + rollBonus) >= defense);
         int damage = 0;
         if (isFumble)
-            damage = _dice.Roll(4);                              // auto-dano 1d4 (D-15)
+            damage = _dice.Roll(4);                                          // auto-dano 1d4 (D-15)
         else if (isHit)
-            damage = _dice.Roll(damageDie) * (isCrit ? 2 : 1); // dobrado em crítico (COMBAT-02)
+            damage = (_dice.Roll(damageDie) + damageBonus) * (isCrit ? 2 : 1); // bônus incluído no dobro em crítico
         return new AttackResult(roll, isHit, isCrit, isFumble, damage);
     }
 

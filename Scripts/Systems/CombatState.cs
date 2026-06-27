@@ -15,4 +15,10 @@ public class CombatState
 
     /// <summary>Verdadeiro enquanto o combate está ativo (iniciado pelo CombatManager). (D-01)</summary>
     public bool IsInCombat { get; set; }
+
+    /// <summary>
+    /// Reseta poderes ResetOn.Combat: limpa AbilityUsesRemaining.
+    /// Contadores de magia (SimpleSpellsRemaining, StrongSpellsRemaining) são ResetOn.LongRest — não tocados aqui. (D-15)
+    /// </summary>
+    public void ResetCombatAbilities() => AbilityUsesRemaining.Clear();
 }
