@@ -21,4 +21,19 @@ public static class CombatSignals
 
     /// <summary>Emitido ao encerrar o combate; payload bool playerWon — HUD exibe popup de vitória/derrota. (D-16, D-17)</summary>
     public const string CombatEnded = "CombatEnded";
+
+    /// <summary>Emitido quando uma habilidade é usada (contador decrementado). payload: nome da habilidade.</summary>
+    public const string AbilityUsed = "AbilityUsed";
+
+    /// <summary>Emitido quando uma habilidade é ativada (buff marcado ou modo mira iniciado). payload: nome + buffPending.</summary>
+    public const string AbilityActivated = "AbilityActivated";
+
+    /// <summary>Emitido no Initialize após ResetCombatAbilities — HUD atualiza todos os botões de habilidade.</summary>
+    public const string AbilityReset = "AbilityReset";
+
+    /// <summary>Emitido quando a janela reativa abre (Reflexo Élfico / Corpo de Pedra). payload: roll d20 do inimigo + isHit.</summary>
+    public const string ReactionWindowOpened = "ReactionWindowOpened";
+
+    /// <summary>Emitido pelos botões de reação do HUD para destravar o await em StartEnemyTurn.</summary>
+    public const string ReactionWindowClosed = "ReactionWindowClosed";
 }

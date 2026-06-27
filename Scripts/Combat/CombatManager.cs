@@ -2,6 +2,7 @@ using Godot;
 using System;
 using RuptureBroken.Systems;
 using RuptureBroken.Character;
+using RuptureBroken.Abilities;
 
 namespace RuptureBroken.Combat;
 
@@ -11,10 +12,9 @@ namespace RuptureBroken.Combat;
 /// ataque (com estado de vantagem/desvantagem DICE-02), turno do inimigo com IA e delay
 /// não-bloqueante, descanso curto e detecção de vitória/derrota.
 ///
-/// Expõe SetAdvantage para que Phase 6 (habilidades) ative vantagem/desvantagem
-/// e o HUD desenhe o ícone D-14.
-///
-/// NÃO inclui UI (Plan 03) nem wiring na WorldScene (Plan 04) — apenas emite signals.
+/// Phase 6: integra as 8 habilidades do sistema Guri inline — buffs pré-ataque, modo mira
+/// estendido (TargetingMode), magias sem adjacência, cura sagrada, Oportunista automático
+/// e janela reativa async (Reflexo Élfico / Corpo de Pedra).
 /// </summary>
 public partial class CombatManager : Node
 {
@@ -61,6 +61,17 @@ public partial class CombatManager : Node
     [Signal] public delegate void AttackResolvedEventHandler(
         Vector2 worldPos, int amount, bool isCrit, bool isMiss, bool isSelfDamage, bool targetIsPlayer);
 
+    // Phase 6 — signals de habilidade (D-13, D-14, D-15)
+    [Signal] public delegate void AbilityUsedEventHandler(string abilityName);
+    [Signal] public delegate void AbilityActivatedEventHandler(string abilityName, bool buffPending);
+    [Signal] public delegate void AbilityResetEventHandler();
+
+    /// <summary>Emitido quando a janela reativa abre (Reflexo Élfico / Corpo de Pedra). payload: roll d20 do inimigo + isHit.</summary>
+    [Signal] public delegate void ReactionWindowOpenedEventHandler(int enemyRoll, bool isHit);
+
+    /// <summary>Emitido pelos botões de reação do HUD para destravar o await em StartEnemyTurn.</summary>
+    [Signal] public delegate void ReactionWindowClosedEventHandler();
+
     // -----------------------------------------------------------------------
     // Estado interno
     // -----------------------------------------------------------------------
@@ -71,11 +82,28 @@ public partial class CombatManager : Node
     private EnemyController  _enemy  = null!;
     private CharacterBody2D  _player = null!;
 
+    /// <summary>DiceRoller compartilhado — reusado por _logic e pelos AbilityResolver calls.</summary>
+    private DiceRoller _dice = null!;
+
     /// <summary>True enquanto o player caminha (Tween) — bloqueia novos cliques de movimento.</summary>
     private bool _isMoving;
 
     /// <summary>True após clicar "Atacar" e antes de escolher o alvo — clique seleciona quem atacar.</summary>
     private bool _awaitingTarget;
+
+    // Phase 6 — modo mira estendido
+    private enum TargetingMode { None, Attack, PowerfulStrike, SimpleSpell, StrongSpell, HolyHeal }
+    private TargetingMode _targetingMode = TargetingMode.None;
+
+    // Phase 6 — buffs pré-ataque (D-05)
+    private int _nextAttackRollBonus;   // Determinação Humana (+2 no d20)
+    private int _nextAttackDamageBonus; // Fúria Orc (+1d4 dano), acumulado antes de ExecutePlayerAttack
+
+    // Phase 6 — Oportunista Ladino (D-08)
+    private bool _opportunistUsed;
+
+    // Phase 6 — janela reativa (D-06)
+    private string _reactionChoice = "none"; // "none" | "elven_reflexes" | "stone_body"
 
     /// <summary>
     /// Flag que distingue fuga de derrota real ao emitir CombatEnded(false).
@@ -91,13 +119,17 @@ public partial class CombatManager : Node
     /// Inicializa o combate: guarda referências, rola iniciativa única, cria TurnState
     /// e emite InitiativeRolled + HpChanged. Inicia turno do jogador ou do inimigo
     /// conforme resultado de iniciativa (D-10).
+    /// Phase 6: cria _dice compartilhado, reseta habilidades e emite AbilityReset.
     /// </summary>
     public void Initialize(TileMapLayer tileMap, CharacterBody2D player, EnemyController enemy)
     {
         _tileMap = tileMap;
         _player  = player;
         _enemy   = enemy;
-        _logic   = new CombatLogic(new DiceRoller());
+
+        // Phase 6: _dice compartilhado para reuso em AbilityResolver
+        _dice  = new DiceRoller();
+        _logic = new CombatLogic(_dice);
 
         // Desabilita movimento WASD do jogador durante combate (Pitfall 3)
         _player.SetPhysicsProcess(false);
@@ -123,6 +155,15 @@ public partial class CombatManager : Node
         // inicializa com HP máximo para evitar exibição de "HP: 0" no HUD (D-03).
         if (GameState.Instance.Combat.CurrentHp <= 0)
             GameState.Instance.Combat.CurrentHp = RulesEngine.CalculateMaxHp(c);
+
+        // Phase 6: resetar habilidades e flags de buff/Oportunista (D-15)
+        GameState.Instance.Combat.ResetCombatAbilities();
+        _opportunistUsed       = false;
+        _nextAttackRollBonus   = 0;
+        _nextAttackDamageBonus = 0;
+        _targetingMode         = TargetingMode.None;
+        _reactionChoice        = "none";
+        EmitSignal(SignalName.AbilityReset);
 
         EmitSignal(SignalName.InitiativeRolled, _state.PlayerGoesFirst);
         EmitSignal(SignalName.HpChanged,
@@ -161,12 +202,40 @@ public partial class CombatManager : Node
 
         Vector2I clicked = _tileMap.LocalToMap(_tileMap.GetLocalMousePosition());
 
-        // Modo mira: clique escolhe o alvo (ou cancela)
+        // Modo mira estendido (Phase 6): clique escolhe o alvo conforme modo ativo
         if (_awaitingTarget)
         {
+            var mode = _targetingMode;
             EndTargeting();
-            if (clicked == GetEnemyCell() && IsEnemyAdjacent())
-                PlayerAttack();
+            _targetingMode = TargetingMode.None;
+            switch (mode)
+            {
+                case TargetingMode.Attack:
+                    if (clicked == GetEnemyCell() && IsEnemyAdjacent())
+                        ExecutePlayerAttack(0, requireAdjacency: true);
+                    break;
+                case TargetingMode.PowerfulStrike:
+                    if (clicked == GetEnemyCell() && IsEnemyAdjacent())
+                    {
+                        ConsumeAbility("Golpe Poderoso");
+                        ExecutePlayerAttack(
+                            AbilityResolver.ResolveMeleeDamageBonus(_dice, 3, 0),
+                            requireAdjacency: true);
+                    }
+                    break;
+                case TargetingMode.HolyHeal:
+                    if (clicked == GetPlayerCell())
+                        ExecuteHolyHeal();
+                    break;
+                case TargetingMode.SimpleSpell:
+                    if (clicked == GetEnemyCell())
+                        PlayerCastSpell(simple: true);
+                    break;
+                case TargetingMode.StrongSpell:
+                    if (clicked == GetEnemyCell())
+                        PlayerCastSpell(simple: false);
+                    break;
+            }
             return;
         }
 
@@ -231,7 +300,7 @@ public partial class CombatManager : Node
     }
 
     /// <summary>
-    /// Botão "Atacar": entra em modo mira (D-07, D-09, COMBAT-02). Só destaca alvos atacáveis;
+    /// Botão "Atacar": entra em modo mira Attack (D-07, D-09, COMBAT-02). Só destaca alvos atacáveis;
     /// o player então clica em quem atacar. Sem alvo adjacente → não faz nada.
     /// </summary>
     public void OnAttackPressed()
@@ -240,6 +309,7 @@ public partial class CombatManager : Node
         if (!_state.CanAct || _state.HasActed) return;
         if (!IsEnemyAdjacent()) return; // nenhum alvo no alcance
 
+        _targetingMode = TargetingMode.Attack;
         _awaitingTarget = true;
         EmitSignal(SignalName.TargetingChanged, true);
     }
@@ -248,6 +318,7 @@ public partial class CombatManager : Node
     {
         if (!_awaitingTarget) return;
         _awaitingTarget = false;
+        _targetingMode  = TargetingMode.None;
         EmitSignal(SignalName.TargetingChanged, false);
     }
 
@@ -275,6 +346,7 @@ public partial class CombatManager : Node
     /// <summary>
     /// Botão "Fugir": encerra o combate sem vitória nem derrota (D-01).
     /// Plan 04 diferencia fuga de derrota via LastCombatWasFlee.
+    /// Phase 6: emite ReactionWindowClosed para destravar qualquer await pendente (T-06-03).
     /// </summary>
     public void OnFleePressed()
     {
@@ -282,6 +354,211 @@ public partial class CombatManager : Node
         LastCombatWasFlee = true;
         GameState.Instance.Combat.IsInCombat = false;
         EmitSignal(SignalName.CombatEnded, false);
+        EmitSignal(SignalName.ReactionWindowClosed); // destravar await se janela estiver aberta (T-06-03)
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 6 — Helpers de controle de uso de habilidade (D-16)
+    // -----------------------------------------------------------------------
+
+    private bool CanUseAbility(string name, int maxUses = 1)
+    {
+        var used = GameState.Instance.Combat.AbilityUsesRemaining;
+        return !used.TryGetValue(name, out int t) || t < maxUses;
+    }
+
+    private void ConsumeAbility(string name)
+    {
+        var used = GameState.Instance.Combat.AbilityUsesRemaining;
+        used[name] = (used.TryGetValue(name, out int t) ? t : 0) + 1;
+        EmitSignal(SignalName.AbilityUsed, name);
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 6 — Habilidades de classe e raça ativáveis pelo jogador
+    // -----------------------------------------------------------------------
+
+    // --- CLASS-01 Guerreiro: Golpe Poderoso (D-04) ---
+
+    /// <summary>
+    /// Botão "Golpe Poderoso": entra em modo mira PowerfulStrike substituindo Atacar (1x/combate).
+    /// Requer adjacência com inimigo. Aplica +3 de dano ao acertar.
+    /// </summary>
+    public void OnPowerfulStrikePressed()
+    {
+        if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+        if (!_state.CanAct || _state.HasActed) return;
+        if (!CanUseAbility("Golpe Poderoso")) return;
+        if (!IsEnemyAdjacent()) return;
+
+        _targetingMode  = TargetingMode.PowerfulStrike;
+        _awaitingTarget = true;
+        EmitSignal(SignalName.TargetingChanged, true);
+    }
+
+    // --- RACE-04 Orc: Fúria Orc (D-05) ---
+
+    /// <summary>
+    /// Botão "Fúria Orc": marca buff pré-ataque +1d4 dano (1x/combate).
+    /// HasActed consumido apenas no próximo ataque normal.
+    /// </summary>
+    public void OnOrcFuryPressed()
+    {
+        if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+        if (!_state.CanAct || _state.HasActed) return;
+        if (!CanUseAbility("Fúria Orc")) return;
+
+        _nextAttackDamageBonus += AbilityResolver.ResolveMeleeDamageBonus(_dice, 0, 4); // +1d4
+        ConsumeAbility("Fúria Orc");
+        EmitSignal(SignalName.AbilityActivated, "Fúria Orc", true);
+    }
+
+    // --- RACE-01 Humano: Determinação Humana (D-05) ---
+
+    /// <summary>
+    /// Botão "Determinação Humana": marca buff pré-ataque +2 no d20 (1x/descanso longo).
+    /// HasActed consumido apenas no próximo ataque normal.
+    /// </summary>
+    public void OnHumanDeterminationPressed()
+    {
+        if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+        if (!_state.CanAct || _state.HasActed) return;
+        if (!CanUseAbility("Determinação Humana")) return;
+
+        _nextAttackRollBonus += 2; // +2 no roll d20 (não dano — Pitfall 6)
+        ConsumeAbility("Determinação Humana");
+        EmitSignal(SignalName.AbilityActivated, "Determinação Humana", true);
+    }
+
+    // --- CLASS-03 Mago: Magia Simples / Forte (D-04, D-09..D-12) ---
+
+    /// <summary>
+    /// Botão "Magia Simples": entra em modo mira SimpleSpell — sem verificação de adjacência (D-10).
+    /// Requer SimpleSpellsRemaining > 0. Rola d20+Intelecto vs Defesa. Dano 1d6.
+    /// </summary>
+    public void OnSimpleSpellPressed()
+    {
+        if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+        if (!_state.CanAct || _state.HasActed) return;
+        if (GameState.Instance.Combat.SimpleSpellsRemaining <= 0) return;
+
+        _targetingMode  = TargetingMode.SimpleSpell;
+        _awaitingTarget = true;
+        EmitSignal(SignalName.TargetingChanged, true);
+    }
+
+    /// <summary>
+    /// Botão "Magia Forte": entra em modo mira StrongSpell — sem verificação de adjacência (D-10).
+    /// Requer StrongSpellsRemaining > 0. Rola d20+Intelecto vs Defesa. Dano 2d8.
+    /// </summary>
+    public void OnStrongSpellPressed()
+    {
+        if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+        if (!_state.CanAct || _state.HasActed) return;
+        if (GameState.Instance.Combat.StrongSpellsRemaining <= 0) return;
+
+        _targetingMode  = TargetingMode.StrongSpell;
+        _awaitingTarget = true;
+        EmitSignal(SignalName.TargetingChanged, true);
+    }
+
+    /// <summary>
+    /// Executa magia: rola d20+Intelecto vs Defesa (D-11). Dano via AbilityResolver.
+    /// Crítico nat20 dobra o dano. Fumble nat1 = miss (sem auto-dano para magia).
+    /// Sem verificação de adjacência (Pitfall 4 — magias atingem a distância).
+    /// </summary>
+    private void PlayerCastSpell(bool simple)
+    {
+        var c      = GameState.Instance.Character!;
+        int intMod = RulesEngine.GetAttributeModifier(c, AttributeType.Intelecto);
+
+        // ResolveAttack com damageDie=1 — acerto/miss/crit vêm do d20+Intelecto vs Defesa;
+        // dano real da magia calculado pela AbilityResolver (independente do die passado)
+        var roll = _logic.ResolveAttack(intMod, _enemy.Data.Def, 1, _state.PlayerAdvantage, 0, 0);
+
+        int dmg = 0;
+        if (roll.IsHit)
+        {
+            int baseDmg = simple
+                ? AbilityResolver.ResolveSimpleSpell(_dice)
+                : AbilityResolver.ResolveStrongSpell(_dice);
+            dmg = baseDmg * (roll.IsCrit ? 2 : 1);
+        }
+
+        // Decrementar contador (ResetOn.LongRest — não tocado no Initialize)
+        if (simple)
+            GameState.Instance.Combat.SimpleSpellsRemaining--;
+        else
+            GameState.Instance.Combat.StrongSpellsRemaining--;
+
+        EmitSignal(SignalName.AbilityUsed, simple ? "Magia Simples" : "Magia Forte");
+
+        if (roll.IsHit)
+        {
+            _state.EnemyCurrentHp = Math.Max(0, _state.EnemyCurrentHp - dmg);
+            GameState.Instance.Combat.EnemyCurrentHp = _state.EnemyCurrentHp;
+
+            EmitSignal(SignalName.HpChanged,
+                GameState.Instance.Combat.CurrentHp,
+                _state.EnemyCurrentHp);
+
+            EmitSignal(SignalName.AttackResolved,
+                _enemy.GlobalPosition, dmg, roll.IsCrit, false, false, false);
+        }
+        else
+        {
+            EmitSignal(SignalName.AttackResolved,
+                _enemy.GlobalPosition, 0, false, true, false, false);
+        }
+
+        // Verificar vitória (inimigo morto)
+        if (_state.EnemyCurrentHp <= 0)
+        {
+            LastCombatWasFlee = false;
+            GameState.Instance.Combat.IsInCombat = false;
+            _state.Phase = TurnPhase.Victory;
+            EmitSignal(SignalName.CombatEnded, true);
+            return;
+        }
+
+        _state.HasActed = true;
+    }
+
+    // --- CLASS-04 Clérigo: Cura Sagrada (D-07) ---
+
+    /// <summary>
+    /// Botão "Cura Sagrada": entra em modo mira HolyHeal — alvo é o próprio tile do jogador (1x/combate).
+    /// </summary>
+    public void OnHolyHealPressed()
+    {
+        if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+        if (!_state.CanAct || _state.HasActed) return;
+        if (!CanUseAbility("Cura Sagrada")) return;
+
+        _targetingMode  = TargetingMode.HolyHeal;
+        _awaitingTarget = true;
+        EmitSignal(SignalName.TargetingChanged, true);
+    }
+
+    private void ExecuteHolyHeal()
+    {
+        var c    = GameState.Instance.Character!;
+        int heal = AbilityResolver.ResolveHolyHeal(
+            _dice, RulesEngine.GetAttributeModifier(c, AttributeType.Presenca));
+        int maxHp = RulesEngine.CalculateMaxHp(c);
+
+        GameState.Instance.Combat.CurrentHp =
+            Math.Min(GameState.Instance.Combat.CurrentHp + heal, maxHp);
+
+        EmitSignal(SignalName.HpChanged,
+            GameState.Instance.Combat.CurrentHp,
+            _state.EnemyCurrentHp);
+
+        EmitSignal(SignalName.AttackResolved,
+            _player.GlobalPosition, heal, false, false, false, true);
+
+        ConsumeAbility("Cura Sagrada");
+        _state.HasActed = true;
     }
 
     // -----------------------------------------------------------------------
@@ -290,7 +567,6 @@ public partial class CombatManager : Node
 
     /// <summary>
     /// Seta o estado de vantagem de um combatente, atualiza o TurnState e notifica o HUD (D-14).
-    /// Em Phase 5 ninguém chama este método — fica pronto para Phase 6 sem alterar este código.
     /// </summary>
     public void SetAdvantage(bool isPlayer, CombatantAdvantage state)
     {
@@ -303,23 +579,42 @@ public partial class CombatManager : Node
     }
 
     // -----------------------------------------------------------------------
-    // Ataque do jogador (COMBAT-02, D-07, D-09, DICE-02)
+    // Ataque do jogador — base refatorada com buffs + Oportunista (Phase 6)
     // -----------------------------------------------------------------------
 
-    private void PlayerAttack()
+    /// <summary>
+    /// Executa o ataque do jogador aplicando buffs acumulados (_nextAttackRollBonus,
+    /// _nextAttackDamageBonus), Oportunista automático (D-08) e extraDamageBonus.
+    /// Zera os bônus após o ataque (Pitfall 2 — nunca em BeginPlayerTurn).
+    /// </summary>
+    private void ExecutePlayerAttack(int extraDamageBonus, bool requireAdjacency)
     {
         Vector2I playerCell = GetPlayerCell();
         Vector2I enemyCell  = GetEnemyCell();
 
-        // Adjacência obrigatória para ataque corpo a corpo (D-09)
-        if (!EnemyAI.IsAdjacentTo(ToGrid(playerCell), ToGrid(enemyCell)))
+        // Adjacência obrigatória para ataques corpo a corpo
+        if (requireAdjacency && !EnemyAI.IsAdjacentTo(ToGrid(playerCell), ToGrid(enemyCell)))
             return;
 
-        int atkMod = RulesEngine.GetAttributeModifier(
-            GameState.Instance.Character!, AttributeType.Forca);
+        var c = GameState.Instance.Character!;
+        int atkMod = RulesEngine.GetAttributeModifier(c, AttributeType.Forca);
 
-        // Passa estado de vantagem do jogador (DICE-02) — None em Phase 5
-        var r = _logic.ResolveAttack(atkMod, _enemy.Data.Def, 6, _state.PlayerAdvantage);
+        // Oportunista: +4 automático no primeiro ataque do combate se ladino age primeiro (D-08)
+        int opportunistBonus = 0;
+        if (c.Class?.Name == "Ladino" && !_opportunistUsed && _state.PlayerGoesFirst)
+        {
+            opportunistBonus = AbilityResolver.ResolveOpportunist();
+            _opportunistUsed = true;
+        }
+
+        int damageBonus = _nextAttackDamageBonus + extraDamageBonus + opportunistBonus;
+        int rollBonus   = _nextAttackRollBonus;
+
+        var r = _logic.ResolveAttack(atkMod, _enemy.Data.Def, 6, _state.PlayerAdvantage, rollBonus, damageBonus);
+
+        // Zerar bônus após o ataque — Pitfall 2: nunca antes
+        _nextAttackDamageBonus = 0;
+        _nextAttackRollBonus   = 0;
 
         if (r.IsFumble)
         {
@@ -328,7 +623,6 @@ public partial class CombatManager : Node
             EmitSignal(SignalName.AttackResolved,
                 _player.GlobalPosition, r.Damage, false, false, true, true);
 
-            // Se jogador morreu pelo auto-dano, já foi tratado em ApplyDamageToPlayer
             if (_state.Phase is TurnPhase.Defeat) return;
         }
         else if (r.IsHit)
@@ -372,7 +666,45 @@ public partial class CombatManager : Node
     }
 
     // -----------------------------------------------------------------------
-    // Turno do inimigo — IA com delay não-bloqueante (D-11, anti-padrão Thread.Sleep)
+    // Phase 6 — Janela reativa (D-06, RACE-02 Reflexo Élfico, RACE-03 Corpo de Pedra)
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Verifica se o personagem atual pode usar uma reação (Elfo ou Anão com uso disponível).
+    /// </summary>
+    private bool CanUseReaction()
+    {
+        var race = GameState.Instance.Character!.Race?.Name;
+        if (race == "Elfo") return CanUseAbility("Reflexo Élfico");
+        if (race == "Anão") return CanUseAbility("Corpo de Pedra");
+        return false;
+    }
+
+    // Botões de reação — HUD chama estes métodos para fechar a janela reativa
+
+    /// <summary>RACE-02 Elfo: inimigo rerola o d20 inteiro (Questão 3 — só o d20, mesmo mod).</summary>
+    public void OnReactionElvenReflexesPressed()
+    {
+        _reactionChoice = "elven_reflexes";
+        EmitSignal(SignalName.ReactionWindowClosed);
+    }
+
+    /// <summary>RACE-03 Anão: reduz dano recebido em 1d4+1 (clampado em 0).</summary>
+    public void OnReactionStoneBodyPressed()
+    {
+        _reactionChoice = "stone_body";
+        EmitSignal(SignalName.ReactionWindowClosed);
+    }
+
+    /// <summary>Continuar sem usar reação.</summary>
+    public void OnReactionContinuePressed()
+    {
+        _reactionChoice = "none";
+        EmitSignal(SignalName.ReactionWindowClosed);
+    }
+
+    // -----------------------------------------------------------------------
+    // Turno do inimigo — IA com delay não-bloqueante + janela reativa (Phase 6)
     // -----------------------------------------------------------------------
 
     private async void StartEnemyTurn()
@@ -385,10 +717,10 @@ public partial class CombatManager : Node
         // Combate pode ter terminado enquanto aguardava (ex: fuga durante animação)
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
 
-        Vector2I enemyCellV2 = GetEnemyCell();
+        Vector2I enemyCellV2  = GetEnemyCell();
         Vector2I playerCellV2 = GetPlayerCell();
-        GridCell enemyGrid  = ToGrid(enemyCellV2);
-        GridCell playerGrid = ToGrid(playerCellV2);
+        GridCell enemyGrid    = ToGrid(enemyCellV2);
+        GridCell playerGrid   = ToGrid(playerCellV2);
 
         // Mover inimigo um passo rumo ao jogador
         GridCell next = EnemyAI.NextStep(enemyGrid, playerGrid, IsWalkableForEnemy);
@@ -409,7 +741,36 @@ public partial class CombatManager : Node
                 0,
                 RulesEngine.CalculateDefense(GameState.Instance.Character!),
                 _enemy.Data.DamageDie,
-                _state.EnemyAdvantage); // DICE-02: None em Phase 5
+                _state.EnemyAdvantage);
+
+            // Janela reativa: só abre se acertou E personagem tem reação disponível (Pitfall 1)
+            if (r.IsHit && CanUseReaction())
+            {
+                EmitSignal(SignalName.ReactionWindowOpened, r.Roll, r.IsHit);
+                _reactionChoice = "none";
+                await ToSignal(this, SignalName.ReactionWindowClosed);
+
+                // Guard: combate pode ter terminado durante a janela (ex: fuga)
+                if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+
+                if (_reactionChoice == "elven_reflexes")
+                {
+                    // Reflexo Élfico: inimigo rerola d20 completo (mesmo mod 0)
+                    ConsumeAbility("Reflexo Élfico");
+                    r = _logic.ResolveAttack(
+                        0,
+                        RulesEngine.CalculateDefense(GameState.Instance.Character!),
+                        _enemy.Data.DamageDie,
+                        _state.EnemyAdvantage);
+                }
+                else if (_reactionChoice == "stone_body" && r.IsHit)
+                {
+                    // Corpo de Pedra: reduz dano em 1d4+1, clamp mínimo 0 (Pitfall 7)
+                    ConsumeAbility("Corpo de Pedra");
+                    int reduced = Math.Max(0, r.Damage - AbilityResolver.ResolveStoneBodyReduction(_dice));
+                    r = r with { Damage = reduced };
+                }
+            }
 
             if (r.IsHit)
             {
@@ -456,6 +817,7 @@ public partial class CombatManager : Node
             GameState.Instance.Combat.IsInCombat = false;
             _state.Phase = TurnPhase.Defeat;
             EmitSignal(SignalName.CombatEnded, false);
+            EmitSignal(SignalName.ReactionWindowClosed); // destravar await se janela estiver aberta (T-06-03)
         }
     }
 
@@ -527,7 +889,6 @@ public partial class CombatManager : Node
 
     /// <summary>
     /// Célula passável para o jogador: tile de piso existente, sem parede, sem inimigo.
-    /// Usa existência de tile (GetCellSourceId == -1 = fora da arena) p/ funcionar em qualquer tamanho.
     /// </summary>
     private bool IsWalkable(GridCell gc)
     {
@@ -543,8 +904,7 @@ public partial class CombatManager : Node
     }
 
     /// <summary>
-    /// Walkability para o inimigo: permite a própria célula do inimigo (inimigo pode ficar parado),
-    /// mas bloqueia a célula do jogador (sem sobreposição).
+    /// Walkability para o inimigo: bloqueia a célula do jogador (sem sobreposição).
     /// </summary>
     private bool IsWalkableForEnemy(GridCell gc)
     {
