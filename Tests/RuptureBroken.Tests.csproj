@@ -37,6 +37,7 @@
     <Compile Include="../Scripts/Abilities/Opportunist.cs" />
     <Compile Include="../Scripts/Abilities/ArcaneMagic.cs" />
     <Compile Include="../Scripts/Abilities/HolyHeal.cs" />
+    <Compile Include="../Scripts/Abilities/AbilityResolver.cs" />
     <Compile Include="../Scripts/Character/CharacterCreationFlow.cs" />
     <Compile Include="../Scripts/Systems/EnemyData.cs" />
     <Compile Include="../Scripts/Character/PlayerColorMapper.cs" />
