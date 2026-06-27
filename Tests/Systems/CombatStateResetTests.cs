@@ -1,3 +1,4 @@
+using RuptureBroken.Character;
 using RuptureBroken.Systems;
 using Xunit;
 
@@ -64,5 +65,52 @@ public class CombatStateResetTests
         Assert.Equal(15, state.CurrentHp);
         Assert.Equal(10, state.EnemyCurrentHp);
         Assert.True(state.IsInCombat);
+    }
+
+    [Fact]
+    public void ResetCombatAbilities_PreservaDeterminacaoHumana_RemoveCombatKeys()
+    {
+        // RACE-01: Determinação Humana é ResetOn.LongRest — não pode resetar por combate
+        var state = new CombatState();
+        state.AbilityUsesRemaining["Golpe Poderoso"] = 1;     // ResetOn.Combat
+        state.AbilityUsesRemaining["Corpo de Pedra"] = 1;     // ResetOn.Combat
+        state.AbilityUsesRemaining["Determinação Humana"] = 1; // ResetOn.LongRest
+
+        state.ResetCombatAbilities();
+
+        Assert.False(state.AbilityUsesRemaining.ContainsKey("Golpe Poderoso"));
+        Assert.False(state.AbilityUsesRemaining.ContainsKey("Corpo de Pedra"));
+        Assert.True(state.AbilityUsesRemaining.ContainsKey("Determinação Humana"));
+        Assert.Equal(1, state.AbilityUsesRemaining["Determinação Humana"]);
+    }
+
+    [Fact]
+    public void ResetCombatAbilities_MultiplosCombates_DeterminacaoHumanaPermaneceConsumida()
+    {
+        // Simula vencer um combate e iniciar outros: Determinação Humana usada NÃO volta
+        var state = new CombatState();
+        state.AbilityUsesRemaining["Determinação Humana"] = 1; // consumida no combate 1
+
+        state.ResetCombatAbilities(); // início combate 2
+        state.ResetCombatAbilities(); // início combate 3
+
+        Assert.True(state.AbilityUsesRemaining.ContainsKey("Determinação Humana"));
+        Assert.Equal(1, state.AbilityUsesRemaining["Determinação Humana"]);
+    }
+
+    [Fact]
+    public void RestLong_RemoveDeterminacaoHumana()
+    {
+        // Descanso longo reseta TUDO, incluindo Determinação Humana (ResetOn.LongRest)
+        var state = new CombatState();
+        state.AbilityUsesRemaining["Determinação Humana"] = 1;
+        state.AbilityUsesRemaining["Golpe Poderoso"] = 1;
+        var character = new CharacterData { Vigor = 2 };
+
+        RulesEngine.RestLong(state, character);
+
+        Assert.Empty(state.AbilityUsesRemaining);
+        Assert.Equal(3, state.SimpleSpellsRemaining);
+        Assert.Equal(1, state.StrongSpellsRemaining);
     }
 }
