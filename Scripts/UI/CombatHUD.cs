@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using RuptureBroken.Combat;
 using RuptureBroken.Systems;
+using RuptureBroken.Character;
 
 namespace RuptureBroken.UI;
 
@@ -28,6 +30,12 @@ public partial class CombatHUD : Control
     private bool    _bindPending;
 
     private readonly List<string> _initiativeOrder = new List<string>();
+
+    // Phase 7 — Lista de iniciativa multi-enemy com HP por combatente (D-10)
+    /// <summary>Rastreia nome/hp/maxHp de cada inimigo vivo por índice.</summary>
+    private readonly Dictionary<int, (string name, int hp, int maxHp)> _enemyLines = new();
+    private int _playerHp;
+    private int _playerMaxHp;
 
     private const float ButtonMinWidth  = 140f;
     private const float ButtonMinHeight = 48f;
@@ -297,6 +305,10 @@ public partial class CombatHUD : Control
         cm.Connect(CombatSignals.ReactionWindowClosed,
             Callable.From(OnReactionWindowClosed));
 
+        // Phase 7 — lista de iniciativa multi-enemy (D-10)
+        cm.Connect(CombatSignals.EnemyHpChanged,
+            Callable.From<int, int, int>(OnEnemyHpChanged));
+
         GetActionButton("Atacar").Pressed         += () => _combatManager!.Call("OnAttackPressed");
         GetActionButton("Descanso Curto").Pressed += () => _combatManager!.Call("OnRestShortPressed");
         GetActionButton("Fugir").Pressed          += () => _combatManager!.Call("OnFleePressed");
@@ -488,7 +500,43 @@ public partial class CombatHUD : Control
     private void OnHpChanged(int playerHp, int enemyHp)
     {
         _playerHpLabel.Text = $"HP: {playerHp}";
-        _enemyHpLabel.Text  = $"Inimigo: {enemyHp}";
+        _playerHp    = playerHp;
+        _playerMaxHp = RulesEngine.CalculateMaxHp(GameState.Instance.Character!);
+        RebuildInitiativeText();
+    }
+
+    /// <summary>
+    /// Handler do signal EnemyHpChanged (Plan 07-04, D-10).
+    /// Atualiza a linha do inimigo na lista de iniciativa; remove a linha se HP &lt;= 0.
+    /// </summary>
+    private void OnEnemyHpChanged(int index, int hp, int maxHp)
+    {
+        string name = (string)_combatManager!.Call("GetEnemyName", index);
+
+        if (hp <= 0)
+            _enemyLines.Remove(index);
+        else
+            _enemyLines[index] = (name, hp, maxHp);
+
+        RebuildInitiativeText();
+    }
+
+    /// <summary>
+    /// Reconstrói o texto do _initiativeLabel com uma linha por combatente (D-10):
+    ///   "Você HP {_playerHp}/{_playerMaxHp}"
+    ///   "{nome} HP {hp}/{maxHp}" para cada inimigo vivo (ordenado por índice)
+    /// Atualiza _enemyHpLabel com a contagem de inimigos vivos.
+    /// </summary>
+    private void RebuildInitiativeText()
+    {
+        var lines = new List<string>();
+        lines.Add($"Você HP {_playerHp}/{_playerMaxHp}");
+
+        foreach (var kv in _enemyLines.OrderBy(kv => kv.Key))
+            lines.Add($"{kv.Value.name} HP {kv.Value.hp}/{kv.Value.maxHp}");
+
+        _initiativeLabel.Text = string.Join("\n", lines);
+        _enemyHpLabel.Text    = $"Inimigos: {_enemyLines.Count}";
     }
 
     private void OnInitiativeRolled(bool playerFirst)
@@ -496,7 +544,8 @@ public partial class CombatHUD : Control
         _initiativeOrder.Clear();
         _initiativeOrder.Add(playerFirst ? "Você"    : "Inimigo");
         _initiativeOrder.Add(playerFirst ? "Inimigo" : "Você");
-        _initiativeLabel.Text = "Iniciativa: " + string.Join(" → ", _initiativeOrder);
+        // A lista de iniciativa com HP será populada pelos EnemyHpChanged iniciais emitidos no Initialize.
+        // Apenas registramos a ordem textual legada aqui.
     }
 
     private void OnCombatEnded(bool playerWon)

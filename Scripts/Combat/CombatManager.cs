@@ -882,6 +882,17 @@ public partial class CombatManager : Node
     // Queries públicas para highlights (CombatScene)
     // -----------------------------------------------------------------------
 
+    /// <summary>
+    /// Retorna o nome do inimigo pelo índice na lista _enemies.
+    /// Usado pelo CombatHUD para montar a linha "[Nome] HP X/MaxX" (D-10).
+    /// Retorna "Inimigo" se o índice for inválido.
+    /// </summary>
+    public string GetEnemyName(int index)
+    {
+        if (index < 0 || index >= _enemies.Count) return "Inimigo";
+        return _enemies[index].Data.Name;
+    }
+
     /// <summary>Célula atual do player (tile coords).</summary>
     public Vector2I GetPlayerCellPublic() => GetPlayerCell();
 
