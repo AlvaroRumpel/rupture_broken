@@ -118,7 +118,7 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   4. Combate com 2-3 inimigos resolve sem travar ou crashar
 **Plans**: 4 plans
   - [x] 07-01-PLAN.md — Wave 1 (TDD): enum EnemyTier + fábricas Medio/Forte/Chefe/ForTier + record CombatantData (ordenação de iniciativa, remoção de cursor) + testes xUnit
-  - [ ] 07-02-PLAN.md — Wave 2: GameState.PendingEncounterTier + EnemyController [Export] Tier/cor + WorldScene salva tier + CombatScene spawna 3 inimigos (1 do tier + 2 Fracos)
+  - [x] 07-02-PLAN.md — Wave 2: GameState.PendingEncounterTier + EnemyController [Export] Tier/cor + WorldScene salva tier + CombatScene spawna 3 inimigos (1 do tier + 2 Fracos)
   - [ ] 07-03-PLAN.md — Wave 3: refactor CombatManager para List&lt;EnemyController&gt; (iniciativa individual, loop multi-turno, remoção de mortos, vitória coletiva, ataque ao alvo clicado) + testes MultiEnemy
   - [ ] 07-04-PLAN.md — Wave 4: CombatHUD lista de iniciativa com HP por combatente (EnemyHpChanged) + checkpoint verificação humana combate 1-vs-3
 
