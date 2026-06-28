@@ -36,4 +36,7 @@ public static class CombatSignals
 
     /// <summary>Emitido pelos botões de reação do HUD para destravar o await em StartEnemyTurn.</summary>
     public const string ReactionWindowClosed = "ReactionWindowClosed";
+
+    /// <summary>Emitido quando o HP de um inimigo individual muda (multi-inimigo). payload: índice, hp atual, hp máximo.</summary>
+    public const string EnemyHpChanged = "EnemyHpChanged";
 }

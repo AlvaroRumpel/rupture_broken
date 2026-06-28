@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "skills": {
+    "godot-best-practices": {
+      "source": "jwynia/agent-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/jwynia/agent-skills.git",
+      "skillFolderHash": "",
+      "installedAt": "2026-06-28T02:41:47.720Z",
+      "updatedAt": "2026-06-28T02:41:47.720Z"
+    }
+  },
+  "dismissed": {}
+}
