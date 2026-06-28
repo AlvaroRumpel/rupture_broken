@@ -44,5 +44,6 @@
     <Compile Include="../Scripts/Combat/CombatLogic.cs" />
     <Compile Include="../Scripts/Combat/TurnState.cs" />
     <Compile Include="../Scripts/Combat/EnemyAI.cs" />
+    <Compile Include="../Scripts/Combat/CombatantData.cs" />
   </ItemGroup>
 </Project>
