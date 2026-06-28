@@ -9,17 +9,23 @@ public partial class EnemyController : CharacterBody2D
     // WorldScene acessa _enemy.Data diretamente via referência ao nó
     [Signal] public delegate void CombatTriggeredEventHandler();
 
+    /// <summary>Tier de dificuldade do inimigo — configurável via [Export] no editor (D-12 a D-15).</summary>
+    [Export] public EnemyTier Tier { get; set; } = EnemyTier.Fraco;
+
     [Export] public float AggroRadius { get; set; } = 128.0f; // ~2 tiles (D-06, exportável)
 
-    public EnemyData Data { get; private set; } = EnemyData.Fraco; // D-07, stats Fraco
+    public EnemyData Data { get; private set; } = EnemyData.Fraco; // D-07, stats por tier
 
     private bool _combatStarted = false;
 
     public override void _Ready()
     {
+        // Stats corretos para o tier (D-12 a D-15)
+        Data = EnemyData.ForTier(Tier);
+
         var sprite = GetNode<Sprite2D>("Sprite2D");
-        // Retângulo vermelho placeholder (D-05)
-        sprite.Texture = PlaceholderAssets.CreateSolidColorTexture(32, 48, new Color(1f, 0.2f, 0.2f));
+        // Cor por tier (D-05): Fraco=vermelho claro, Médio=laranja, Forte=vermelho escuro, Chefe=roxo
+        sprite.Texture = PlaceholderAssets.CreateSolidColorTexture(32, 48, GetTierColor(Tier));
         // Pivot y-sort nos "pés" do sprite 32x48 (Pitfall 3, D-13)
         sprite.Position = new Vector2(0, -24);
 
@@ -27,6 +33,15 @@ public partial class EnemyController : CharacterBody2D
         var shape = GetNode<CollisionShape2D>("AggroArea/CollisionShape2D");
         shape.Shape = new CircleShape2D { Radius = AggroRadius };
     }
+
+    private static Color GetTierColor(EnemyTier tier) => tier switch
+    {
+        EnemyTier.Fraco => new Color(1f, 0.4f, 0.4f),   // vermelho claro
+        EnemyTier.Medio => new Color(1f, 0.6f, 0.2f),   // laranja
+        EnemyTier.Forte => new Color(0.6f, 0.1f, 0.1f), // vermelho escuro
+        EnemyTier.Chefe => new Color(0.5f, 0.1f, 0.8f), // roxo
+        _               => new Color(1f, 0.4f, 0.4f)
+    };
 
     // Handler do signal body_entered da AggroArea
     // Conectado por nome no WorldScene.tscn (Plan 03)

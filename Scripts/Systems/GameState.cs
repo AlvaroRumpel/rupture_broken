@@ -28,6 +28,9 @@ public partial class GameState : Node
     /// <summary>Node name do inimigo que disparou o combate atual (p/ remover na vitória).</summary>
     public string PendingEnemyId { get; set; } = "";
 
+    /// <summary>Tier do inimigo que disparou o combate atual (WorldScene → CombatScene). D-02.</summary>
+    public EnemyTier PendingEncounterTier { get; set; } = EnemyTier.Fraco;
+
     /// <summary>Inimigos já derrotados — não respawnam ao voltar à WorldScene.</summary>
     public HashSet<string> DefeatedEnemyIds { get; } = new();
 
