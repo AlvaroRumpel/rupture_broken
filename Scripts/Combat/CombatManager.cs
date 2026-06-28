@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using RuptureBroken.Systems;
 using RuptureBroken.Character;
 using RuptureBroken.Abilities;
@@ -7,14 +8,14 @@ using RuptureBroken.Abilities;
 namespace RuptureBroken.Combat;
 
 /// <summary>
-/// Node Godot que orquestra todo o loop de combate consumindo a camada POCO do Plan 01.
-/// Gerencia: iniciativa única, sequência de turnos, movimento grid-based por click,
-/// ataque (com estado de vantagem/desvantagem DICE-02), turno do inimigo com IA e delay
-/// não-bloqueante, descanso curto e detecção de vitória/derrota.
+/// Node Godot que orquestra todo o loop de combate multi-inimigo (Plan 03).
+/// Gerencia: iniciativa individual por inimigo, sequência de turnos via TurnOrdering,
+/// remoção de mortos sem desalinhar cursor, vitória coletiva (AllEnemiesDead),
+/// movimento grid-based, ataque ao alvo clicado, habilidades de Phase 6.
 ///
-/// Phase 6: integra as 8 habilidades do sistema Guri inline — buffs pré-ataque, modo mira
-/// estendido (TargetingMode), magias sem adjacência, cura sagrada, Oportunista automático
-/// e janela reativa async (Reflexo Élfico / Corpo de Pedra).
+/// Design: _enemies mantida estável (sem remoção de itens); mortos são marcados
+/// com _enemyHp[e]=0 e filtrados em toda iteração. Apenas a _turnOrder é enxugada
+/// via TurnOrdering.RemoveAtAdjustingCursor (evita reindexação de EnemyIndex).
 /// </summary>
 public partial class CombatManager : Node
 {
@@ -31,7 +32,7 @@ public partial class CombatManager : Node
     private const int WallSourceId = 1;
 
     // -----------------------------------------------------------------------
-    // Signals — nomes idênticos às constantes de CombatSignals (desacoplamento Plan 03)
+    // Signals
     // -----------------------------------------------------------------------
 
     [Signal] public delegate void PlayerTurnStartedEventHandler();
@@ -42,20 +43,27 @@ public partial class CombatManager : Node
 
     /// <summary>Emitido ao entrar/sair do modo mira (Atacar → selecionar alvo). CombatScene destaca alvos.</summary>
     [Signal] public delegate void TargetingChangedEventHandler(bool active);
+
+    /// <summary>
+    /// Mantido com assinatura original (Pitfall 5 — não alterar para 3 params).
+    /// Segundo parâmetro emitido como 0 quando HP de inimigo é irrelevante; use EnemyHpChanged por inimigo.
+    /// </summary>
     [Signal] public delegate void HpChangedEventHandler(int playerHp, int enemyHp);
+
+    /// <summary>Emitido quando o HP de um inimigo individual muda (multi-inimigo, Plan 04 consome).</summary>
+    [Signal] public delegate void EnemyHpChangedEventHandler(int enemyIndex, int hp, int maxHp);
+
     [Signal] public delegate void InitiativeRolledEventHandler(bool playerFirst);
     [Signal] public delegate void CombatEndedEventHandler(bool playerWon);
 
     /// <summary>
     /// Emitido quando o estado de vantagem/desvantagem muda (DICE-02, D-14).
     /// state = (int)CombatantAdvantage: 0=None, 1=Advantage, 2=Disadvantage.
-    /// Plan 03 usa este signal para desenhar o ícone acima do sprite do combatente.
     /// </summary>
     [Signal] public delegate void AdvantageChangedEventHandler(bool isPlayer, int state);
 
     /// <summary>
     /// Emitido após toda resolução de ataque (acerto, miss, crítico, auto-dano) e após descanso curto.
-    /// Plan 03 consome este signal para mostrar a Label2D flutuante de dano/cura.
     /// worldPos: posição global do alvo no mundo; amount: HP alterado; targetIsPlayer: true = label no jogador.
     /// </summary>
     [Signal] public delegate void AttackResolvedEventHandler(
@@ -66,24 +74,36 @@ public partial class CombatManager : Node
     [Signal] public delegate void AbilityActivatedEventHandler(string abilityName, bool buffPending);
     [Signal] public delegate void AbilityResetEventHandler();
 
-    /// <summary>Emitido quando a janela reativa abre (Reflexo Élfico / Corpo de Pedra). payload: roll d20 do inimigo + isHit.</summary>
+    /// <summary>Emitido quando a janela reativa abre (Reflexo Élfico / Corpo de Pedra).</summary>
     [Signal] public delegate void ReactionWindowOpenedEventHandler(int enemyRoll, bool isHit);
 
-    /// <summary>Emitido pelos botões de reação do HUD para destravar o await em StartEnemyTurn.</summary>
+    /// <summary>Emitido pelos botões de reação do HUD para destravar o await em ExecuteSingleEnemyTurn.</summary>
     [Signal] public delegate void ReactionWindowClosedEventHandler();
 
     // -----------------------------------------------------------------------
-    // Estado interno
+    // Estado interno — multi-inimigo
     // -----------------------------------------------------------------------
 
-    private CombatLogic      _logic  = null!;
-    private TurnState        _state  = null!;
-    private TileMapLayer     _tileMap = null!;
-    private EnemyController  _enemy  = null!;
-    private CharacterBody2D  _player = null!;
+    private CombatLogic   _logic   = null!;
+    private TurnState     _state   = null!;
+    private TileMapLayer  _tileMap = null!;
+    private CharacterBody2D _player = null!;
+    private DiceRoller    _dice    = null!;
 
-    /// <summary>DiceRoller compartilhado — reusado por _logic e pelos AbilityResolver calls.</summary>
-    private DiceRoller _dice = null!;
+    /// <summary>Lista estável de inimigos spawnados. NÃO remover itens — marcar morte em _enemyHp.</summary>
+    private List<EnemyController> _enemies = null!;
+
+    /// <summary>HP atual por inimigo. HP=0 significa morto (filtrado em walkability e GetAttackableCells).</summary>
+    private Dictionary<EnemyController, int> _enemyHp = null!;
+
+    /// <summary>Ordem de iniciativa — encolhe quando inimigos morrem (via RemoveAtAdjustingCursor).</summary>
+    private List<CombatantData> _turnOrder = null!;
+
+    /// <summary>Índice circular na _turnOrder (quem age agora).</summary>
+    private int _turnIndex;
+
+    /// <summary>Inimigo cujo turno está sendo executado (null fora do turno de inimigo).</summary>
+    private EnemyController? _currentEnemy;
 
     /// <summary>True enquanto o player caminha (Tween) — bloqueia novos cliques de movimento.</summary>
     private bool _isMoving;
@@ -112,58 +132,52 @@ public partial class CombatManager : Node
     public bool LastCombatWasFlee { get; private set; }
 
     // -----------------------------------------------------------------------
-    // Inicialização (chamada pela WorldScene no OnCombatTriggered — Plan 04)
+    // Inicialização — multi-inimigo (Plan 03, substitui stub da Plan 02)
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Stub de ponte para múltiplos inimigos (D-01). Delega ao Initialize single-enemy com _enemies[0].
-    /// Body completo substituído na Plan 03 (CombatManager multi-inimigo).
-    /// Guard T-07-05: lista nunca vazia (3 inimigos fixos da CombatScene).
+    /// Inicializa o combate multi-inimigo: guarda referências, monta _enemyHp,
+    /// rola iniciativa individual por inimigo, cria ordem de turnos via TurnOrdering.Sort,
+    /// emite signals iniciais e inicia o primeiro turno via AdvanceTurn().
     /// </summary>
-    public void Initialize(TileMapLayer tileMap, CharacterBody2D player, System.Collections.Generic.List<EnemyController> enemies)
+    public void Initialize(TileMapLayer tileMap, CharacterBody2D player, List<EnemyController> enemies)
     {
-        // Stub: usa primeiro inimigo como principal até Plan 03 substituir o body completo
-        Initialize(tileMap, player, enemies.Count > 0 ? enemies[0] : null!);
-    }
+        _tileMap  = tileMap;
+        _player   = player;
+        _enemies  = enemies;
 
-    /// <summary>
-    /// Inicializa o combate: guarda referências, rola iniciativa única, cria TurnState
-    /// e emite InitiativeRolled + HpChanged. Inicia turno do jogador ou do inimigo
-    /// conforme resultado de iniciativa (D-10).
-    /// Phase 6: cria _dice compartilhado, reseta habilidades e emite AbilityReset.
-    /// </summary>
-    public void Initialize(TileMapLayer tileMap, CharacterBody2D player, EnemyController enemy)
-    {
-        _tileMap = tileMap;
-        _player  = player;
-        _enemy   = enemy;
-
-        // Phase 6: _dice compartilhado para reuso em AbilityResolver
         _dice  = new DiceRoller();
         _logic = new CombatLogic(_dice);
 
-        // Desabilita movimento WASD do jogador durante combate (Pitfall 3)
+        // Desabilita movimento WASD do jogador durante combate (Pitfall 3 Phase 5)
         _player.SetPhysicsProcess(false);
 
         var c = GameState.Instance.Character!;
+        int agiMod = RulesEngine.GetAttributeModifier(c, AttributeType.Agilidade);
 
-        // Iniciativa única por combate (D-10)
-        int agiMod     = RulesEngine.GetAttributeModifier(c, AttributeType.Agilidade);
-        int playerInit = _logic.RollInitiative(agiMod);
-        int enemyInit  = _logic.RollInitiative(0); // inimigo sem modificador
+        // Inicializar HP de cada inimigo
+        _enemyHp = new Dictionary<EnemyController, int>();
+        for (int i = 0; i < _enemies.Count; i++)
+            _enemyHp[_enemies[i]] = _enemies[i].Data.MaxHp;
 
+        // Rolar iniciativa individual: jogador 1d20+Agi, cada inimigo 1d20 (D-06)
+        _turnOrder = new List<CombatantData>();
+        _turnOrder.Add(new CombatantData(IsPlayer: true, InitiativeRoll: _logic.RollInitiative(agiMod), EnemyIndex: -1));
+        for (int i = 0; i < _enemies.Count; i++)
+            _turnOrder.Add(new CombatantData(IsPlayer: false, InitiativeRoll: _logic.RollInitiative(0), EnemyIndex: i));
+
+        TurnOrdering.Sort(_turnOrder);
+        _turnIndex = -1; // AdvanceTurn incrementa antes de usar
+
+        // TurnState: apenas MovementBudget e fase; HP de inimigos agora em _enemyHp
         _state = new TurnState
         {
-            PlayerGoesFirst = playerInit >= enemyInit, // empate: jogador age primeiro
-            EnemyCurrentHp  = _enemy.Data.MaxHp,
-            MovementBudget  = agiMod + 2,              // D-05
+            MovementBudget = agiMod + 2, // D-05
         };
 
-        GameState.Instance.Combat.IsInCombat     = true;
-        GameState.Instance.Combat.EnemyCurrentHp = _enemy.Data.MaxHp;
+        GameState.Instance.Combat.IsInCombat = true;
 
-        // Guard: se CurrentHp for 0 (estado não inicializado — ex: cena carregada sem character creation),
-        // inicializa com HP máximo para evitar exibição de "HP: 0" no HUD (D-03).
+        // Guard: se CurrentHp for 0 (estado não inicializado), inicializa com HP máximo
         if (GameState.Instance.Combat.CurrentHp <= 0)
             GameState.Instance.Combat.CurrentHp = RulesEngine.CalculateMaxHp(c);
 
@@ -176,15 +190,47 @@ public partial class CombatManager : Node
         _reactionChoice        = "none";
         EmitSignal(SignalName.AbilityReset);
 
-        EmitSignal(SignalName.InitiativeRolled, _state.PlayerGoesFirst);
-        EmitSignal(SignalName.HpChanged,
-            GameState.Instance.Combat.CurrentHp,
-            _state.EnemyCurrentHp);
+        // Emitir estado inicial
+        EmitSignal(SignalName.InitiativeRolled, _turnOrder[0].IsPlayer);
+        EmitSignal(SignalName.HpChanged, GameState.Instance.Combat.CurrentHp, 0);
+        for (int i = 0; i < _enemies.Count; i++)
+            EmitSignal(SignalName.EnemyHpChanged, i, _enemyHp[_enemies[i]], _enemies[i].Data.MaxHp);
 
-        if (_state.PlayerGoesFirst)
+        // Iniciar o primeiro turno
+        AdvanceTurn();
+    }
+
+    // -----------------------------------------------------------------------
+    // Fluxo de turnos — AdvanceTurn circular (substitui StartEnemyTurn direto)
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Avança circularmente na _turnOrder. Se IsPlayer → BeginPlayerTurn().
+    /// Senão → ExecuteSingleEnemyTurn() para o inimigo correspondente.
+    /// Inimigos mortos já foram removidos de _turnOrder; não há pulo necessário.
+    /// </summary>
+    private async void AdvanceTurn()
+    {
+        _turnIndex = (_turnIndex + 1) % _turnOrder.Count;
+        var current = _turnOrder[_turnIndex];
+
+        if (current.IsPlayer)
+        {
             BeginPlayerTurn();
+            EmitSignal(SignalName.PlayerTurnStarted);
+        }
         else
-            StartEnemyTurn();
+        {
+            _currentEnemy = _enemies[current.EnemyIndex];
+            EmitSignal(SignalName.EnemyTurnStarted);
+            await ExecuteSingleEnemyTurn(_currentEnemy);
+
+            // Guard pós-await (Pitfall 1): combate pode ter terminado durante o turno
+            if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
+
+            _currentEnemy = null;
+            AdvanceTurn();
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -195,11 +241,10 @@ public partial class CombatManager : Node
     {
         _awaitingTarget = false;
         _state.BeginPlayerTurn();
-        EmitSignal(SignalName.PlayerTurnStarted);
     }
 
     // -----------------------------------------------------------------------
-    // Input: click-to-move (D-04, D-06, D-08) — Pitfall 1: ToLocal antes de LocalToMap
+    // Input: click-to-move e modo mira (D-04, D-06, D-08)
     // -----------------------------------------------------------------------
 
     public override void _Input(InputEvent @event)
@@ -222,35 +267,47 @@ public partial class CombatManager : Node
             switch (mode)
             {
                 case TargetingMode.Attack:
-                    if (clicked == GetEnemyCell() && IsEnemyAdjacent())
-                        ExecutePlayerAttack(0, requireAdjacency: true);
+                {
+                    var target = FindAliveEnemyAtCell(clicked, requireAdjacent: true);
+                    if (target != null)
+                        ExecutePlayerAttack(target, 0, requireAdjacency: true);
                     break;
+                }
                 case TargetingMode.PowerfulStrike:
-                    if (clicked == GetEnemyCell() && IsEnemyAdjacent())
+                {
+                    var target = FindAliveEnemyAtCell(clicked, requireAdjacent: true);
+                    if (target != null)
                     {
                         ConsumeAbility("Golpe Poderoso");
-                        ExecutePlayerAttack(
+                        ExecutePlayerAttack(target,
                             AbilityResolver.ResolveMeleeDamageBonus(_dice, 3, 0),
                             requireAdjacency: true);
                     }
                     break;
+                }
                 case TargetingMode.HolyHeal:
                     if (clicked == GetPlayerCell())
                         ExecuteHolyHeal();
                     break;
                 case TargetingMode.SimpleSpell:
-                    if (clicked == GetEnemyCell())
-                        PlayerCastSpell(simple: true);
+                {
+                    var target = FindAliveEnemyAtCell(clicked, requireAdjacent: false);
+                    if (target != null)
+                        PlayerCastSpell(target, simple: true);
                     break;
+                }
                 case TargetingMode.StrongSpell:
-                    if (clicked == GetEnemyCell())
-                        PlayerCastSpell(simple: false);
+                {
+                    var target = FindAliveEnemyAtCell(clicked, requireAdjacent: false);
+                    if (target != null)
+                        PlayerCastSpell(target, simple: false);
                     break;
+                }
             }
             return;
         }
 
-        // Guard de fase: ignora clicks quando não é fase de movimento (T-05-06)
+        // Guard de fase: ignora clicks quando não é fase de movimento
         if (!_state.CanMove)
             return;
 
@@ -258,13 +315,29 @@ public partial class CombatManager : Node
     }
 
     /// <summary>
+    /// Encontra o primeiro inimigo vivo cuja célula de grid coincide com 'cell'.
+    /// Se requireAdjacent=true, exige que esteja adjacente ao player.
+    /// Retorna null se nenhum inimigo válido encontrado (T-07-06: validação de alvo).
+    /// </summary>
+    private EnemyController? FindAliveEnemyAtCell(Vector2I cell, bool requireAdjacent)
+    {
+        GridCell playerGrid = ToGrid(GetPlayerCell());
+        foreach (var e in _enemies)
+        {
+            if (_enemyHp[e] <= 0) continue; // inimigo morto — ignorar (Pitfall 4)
+            if (GetEnemyCell(e) != cell) continue;
+            if (requireAdjacent && !EnemyAI.IsAdjacentTo(playerGrid, ToGrid(cell))) continue;
+            return e;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Move o jogador até qualquer tile alcançável dentro do budget restante (D-04, D-05).
-    /// Caminha tile-a-tile via Tween; consome MovementUsed = comprimento do caminho.
-    /// Ignora cliques em tiles inalcançáveis (fora do budget, atrás de parede).
     /// </summary>
     private void TryMoveTo(Vector2I target)
     {
-        if (_isMoving) return; // ignora cliques durante animação de caminhada
+        if (_isMoving) return;
 
         int remaining = _state.MovementBudget - _state.MovementUsed;
         if (remaining <= 0) return;
@@ -273,17 +346,13 @@ public partial class CombatManager : Node
         GridCell targetGrid = ToGrid(target);
 
         var path = EnemyAI.FindPath(playerGrid, targetGrid, remaining, IsWalkable);
-        if (path.Count == 0) return; // inalcançável
+        if (path.Count == 0) return;
 
         _state.MovementUsed += path.Count;
         AnimateMove(path);
     }
 
-    /// <summary>
-    /// Anima o player ao longo do caminho (1 tile a cada ~0.12s) e emite PlayerMoved ao terminar
-    /// para o CombatScene repintar os highlights de alcance.
-    /// </summary>
-    private async void AnimateMove(System.Collections.Generic.List<GridCell> path)
+    private async void AnimateMove(List<GridCell> path)
     {
         _isMoving = true;
         foreach (var cell in path)
@@ -293,7 +362,6 @@ public partial class CombatManager : Node
         }
         _isMoving = false;
 
-        // Budget esgotado: transição para fase de ação
         if (_state.MovementUsed >= _state.MovementBudget)
             _state.Phase = TurnPhase.Acting;
 
@@ -301,7 +369,7 @@ public partial class CombatManager : Node
     }
 
     // -----------------------------------------------------------------------
-    // Métodos públicos para o HUD (Plan 03) acionar via botões (D-01, D-02)
+    // Métodos públicos para o HUD acionar via botões
     // -----------------------------------------------------------------------
 
     public void OnConfirmActionPressed()
@@ -311,16 +379,15 @@ public partial class CombatManager : Node
     }
 
     /// <summary>
-    /// Botão "Atacar": entra em modo mira Attack (D-07, D-09, COMBAT-02). Só destaca alvos atacáveis;
-    /// o player então clica em quem atacar. Sem alvo adjacente → não faz nada.
+    /// Botão "Atacar": entra em modo mira Attack. Requer ao menos 1 inimigo adjacente.
     /// </summary>
     public void OnAttackPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
         if (!_state.CanAct || _state.HasActed) return;
-        if (!IsEnemyAdjacent()) return; // nenhum alvo no alcance
+        if (!IsEnemyAdjacent()) return;
 
-        _targetingMode = TargetingMode.Attack;
+        _targetingMode  = TargetingMode.Attack;
         _awaitingTarget = true;
         EmitSignal(SignalName.TargetingChanged, true);
     }
@@ -333,7 +400,7 @@ public partial class CombatManager : Node
         EmitSignal(SignalName.TargetingChanged, false);
     }
 
-    /// <summary>Botão "Descanso Curto": cura 1d6 HP e consome a ação do turno (D-18, REST-01).</summary>
+    /// <summary>Botão "Descanso Curto": cura 1d6 HP e consome a ação do turno.</summary>
     public void OnRestShortPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
@@ -344,10 +411,7 @@ public partial class CombatManager : Node
         GameState.Instance.Combat.CurrentHp =
             Math.Min(GameState.Instance.Combat.CurrentHp + healed, maxHp);
 
-        EmitSignal(SignalName.HpChanged,
-            GameState.Instance.Combat.CurrentHp,
-            _state.EnemyCurrentHp);
-
+        EmitSignal(SignalName.HpChanged, GameState.Instance.Combat.CurrentHp, 0);
         EmitSignal(SignalName.AttackResolved,
             _player.GlobalPosition, healed, false, false, false, true);
 
@@ -355,8 +419,7 @@ public partial class CombatManager : Node
     }
 
     /// <summary>
-    /// Botão "Fugir": encerra o combate sem vitória nem derrota (D-01).
-    /// Plan 04 diferencia fuga de derrota via LastCombatWasFlee.
+    /// Botão "Fugir": encerra o combate sem vitória nem derrota.
     /// Phase 6: emite ReactionWindowClosed para destravar qualquer await pendente (T-06-03).
     /// </summary>
     public void OnFleePressed()
@@ -365,11 +428,11 @@ public partial class CombatManager : Node
         LastCombatWasFlee = true;
         GameState.Instance.Combat.IsInCombat = false;
         EmitSignal(SignalName.CombatEnded, false);
-        EmitSignal(SignalName.ReactionWindowClosed); // destravar await se janela estiver aberta (T-06-03)
+        EmitSignal(SignalName.ReactionWindowClosed);
     }
 
     // -----------------------------------------------------------------------
-    // Phase 6 — Helpers de controle de uso de habilidade (D-16)
+    // Phase 6 — Helpers de controle de uso de habilidade
     // -----------------------------------------------------------------------
 
     private bool CanUseAbility(string name, int maxUses = 1)
@@ -389,12 +452,8 @@ public partial class CombatManager : Node
     // Phase 6 — Habilidades de classe e raça ativáveis pelo jogador
     // -----------------------------------------------------------------------
 
-    // --- CLASS-01 Guerreiro: Golpe Poderoso (D-04) ---
+    // --- CLASS-01 Guerreiro: Golpe Poderoso ---
 
-    /// <summary>
-    /// Botão "Golpe Poderoso": entra em modo mira PowerfulStrike substituindo Atacar (1x/combate).
-    /// Requer adjacência com inimigo. Aplica +3 de dano ao acertar.
-    /// </summary>
     public void OnPowerfulStrikePressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
@@ -407,46 +466,34 @@ public partial class CombatManager : Node
         EmitSignal(SignalName.TargetingChanged, true);
     }
 
-    // --- RACE-04 Orc: Fúria Orc (D-05) ---
+    // --- RACE-04 Orc: Fúria Orc ---
 
-    /// <summary>
-    /// Botão "Fúria Orc": marca buff pré-ataque +1d4 dano (1x/combate).
-    /// HasActed consumido apenas no próximo ataque normal.
-    /// </summary>
     public void OnOrcFuryPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
         if (!_state.CanAct || _state.HasActed) return;
         if (!CanUseAbility("Fúria Orc")) return;
 
-        _nextAttackDamageBonus += AbilityResolver.ResolveMeleeDamageBonus(_dice, 0, 4); // +1d4
+        _nextAttackDamageBonus += AbilityResolver.ResolveMeleeDamageBonus(_dice, 0, 4);
         ConsumeAbility("Fúria Orc");
         EmitSignal(SignalName.AbilityActivated, "Fúria Orc", true);
     }
 
-    // --- RACE-01 Humano: Determinação Humana (D-05) ---
+    // --- RACE-01 Humano: Determinação Humana ---
 
-    /// <summary>
-    /// Botão "Determinação Humana": marca buff pré-ataque +2 no d20 (1x/descanso longo).
-    /// HasActed consumido apenas no próximo ataque normal.
-    /// </summary>
     public void OnHumanDeterminationPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
         if (!_state.CanAct || _state.HasActed) return;
         if (!CanUseAbility("Determinação Humana")) return;
 
-        _nextAttackRollBonus += 2; // +2 no roll d20 (não dano — Pitfall 6)
+        _nextAttackRollBonus += 2;
         ConsumeAbility("Determinação Humana");
         EmitSignal(SignalName.AbilityActivated, "Determinação Humana", true);
     }
 
-    // --- CLASS-03 Mago: Magia Simples / Forte (D-04, D-09..D-12) ---
+    // --- CLASS-03 Mago: Magia Simples / Forte ---
 
-    /// <summary>
-    /// Botão "Magia Simples": entra em modo mira SimpleSpell — sem verificação de adjacência (D-10).
-    /// Requer SimpleSpellsRemaining > 0. Rola d20+Intelecto vs Defesa. Dano 1d6.
-    /// </summary>
     public void OnSimpleSpellPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
@@ -458,10 +505,6 @@ public partial class CombatManager : Node
         EmitSignal(SignalName.TargetingChanged, true);
     }
 
-    /// <summary>
-    /// Botão "Magia Forte": entra em modo mira StrongSpell — sem verificação de adjacência (D-10).
-    /// Requer StrongSpellsRemaining > 0. Rola d20+Intelecto vs Defesa. Dano 2d8.
-    /// </summary>
     public void OnStrongSpellPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
@@ -474,18 +517,15 @@ public partial class CombatManager : Node
     }
 
     /// <summary>
-    /// Executa magia: rola d20+Intelecto vs Defesa (D-11). Dano via AbilityResolver.
-    /// Crítico nat20 dobra o dano. Fumble nat1 = miss (sem auto-dano para magia).
-    /// Sem verificação de adjacência (Pitfall 4 — magias atingem a distância).
+    /// Executa magia contra o alvo selecionado: rola d20+Intelecto vs Defesa.
+    /// Sem verificação de adjacência (Pitfall 4 Phase 5 — magias atingem a distância).
     /// </summary>
-    private void PlayerCastSpell(bool simple)
+    private void PlayerCastSpell(EnemyController target, bool simple)
     {
         var c      = GameState.Instance.Character!;
         int intMod = RulesEngine.GetAttributeModifier(c, AttributeType.Intelecto);
 
-        // ResolveAttack com damageDie=1 — acerto/miss/crit vêm do d20+Intelecto vs Defesa;
-        // dano real da magia calculado pela AbilityResolver (independente do die passado)
-        var roll = _logic.ResolveAttack(intMod, _enemy.Data.Def, 1, _state.PlayerAdvantage, 0, 0);
+        var roll = _logic.ResolveAttack(intMod, target.Data.Def, 1, _state.PlayerAdvantage, 0, 0);
 
         int dmg = 0;
         if (roll.IsHit)
@@ -496,7 +536,6 @@ public partial class CombatManager : Node
             dmg = baseDmg * (roll.IsCrit ? 2 : 1);
         }
 
-        // Decrementar contador (ResetOn.LongRest — não tocado no Initialize)
         if (simple)
             GameState.Instance.Combat.SimpleSpellsRemaining--;
         else
@@ -506,40 +545,22 @@ public partial class CombatManager : Node
 
         if (roll.IsHit)
         {
-            _state.EnemyCurrentHp = Math.Max(0, _state.EnemyCurrentHp - dmg);
-            GameState.Instance.Combat.EnemyCurrentHp = _state.EnemyCurrentHp;
-
-            EmitSignal(SignalName.HpChanged,
-                GameState.Instance.Combat.CurrentHp,
-                _state.EnemyCurrentHp);
-
+            ApplyDamageToEnemy(target, dmg);
             EmitSignal(SignalName.AttackResolved,
-                _enemy.GlobalPosition, dmg, roll.IsCrit, false, false, false);
+                target.GlobalPosition, dmg, roll.IsCrit, false, false, false);
+            if (_state.Phase is TurnPhase.Victory) return;
         }
         else
         {
             EmitSignal(SignalName.AttackResolved,
-                _enemy.GlobalPosition, 0, false, true, false, false);
-        }
-
-        // Verificar vitória (inimigo morto)
-        if (_state.EnemyCurrentHp <= 0)
-        {
-            LastCombatWasFlee = false;
-            GameState.Instance.Combat.IsInCombat = false;
-            _state.Phase = TurnPhase.Victory;
-            EmitSignal(SignalName.CombatEnded, true);
-            return;
+                target.GlobalPosition, 0, false, true, false, false);
         }
 
         _state.HasActed = true;
     }
 
-    // --- CLASS-04 Clérigo: Cura Sagrada (D-07) ---
+    // --- CLASS-04 Clérigo: Cura Sagrada ---
 
-    /// <summary>
-    /// Botão "Cura Sagrada": entra em modo mira HolyHeal — alvo é o próprio tile do jogador (1x/combate).
-    /// </summary>
     public void OnHolyHealPressed()
     {
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
@@ -561,10 +582,7 @@ public partial class CombatManager : Node
         GameState.Instance.Combat.CurrentHp =
             Math.Min(GameState.Instance.Combat.CurrentHp + heal, maxHp);
 
-        EmitSignal(SignalName.HpChanged,
-            GameState.Instance.Combat.CurrentHp,
-            _state.EnemyCurrentHp);
-
+        EmitSignal(SignalName.HpChanged, GameState.Instance.Combat.CurrentHp, 0);
         EmitSignal(SignalName.AttackResolved,
             _player.GlobalPosition, heal, false, false, false, true);
 
@@ -573,12 +591,9 @@ public partial class CombatManager : Node
     }
 
     // -----------------------------------------------------------------------
-    // Vantagem/Desvantagem — infra para Phase 6 (DICE-02, D-14)
+    // Vantagem/Desvantagem (DICE-02, D-14)
     // -----------------------------------------------------------------------
 
-    /// <summary>
-    /// Seta o estado de vantagem de um combatente, atualiza o TurnState e notifica o HUD (D-14).
-    /// </summary>
     public void SetAdvantage(bool isPlayer, CombatantAdvantage state)
     {
         if (isPlayer)
@@ -590,29 +605,28 @@ public partial class CombatManager : Node
     }
 
     // -----------------------------------------------------------------------
-    // Ataque do jogador — base refatorada com buffs + Oportunista (Phase 6)
+    // Ataque do jogador — com buffs, Oportunista e alvo explícito
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Executa o ataque do jogador aplicando buffs acumulados (_nextAttackRollBonus,
-    /// _nextAttackDamageBonus), Oportunista automático (D-08) e extraDamageBonus.
-    /// Zera os bônus após o ataque (Pitfall 2 — nunca em BeginPlayerTurn).
+    /// Executa o ataque do jogador contra o inimigo-alvo escolhido pelo clique.
+    /// Aplica buffs acumulados (_nextAttackRollBonus, _nextAttackDamageBonus),
+    /// Oportunista automático (D-08) e extraDamageBonus do Golpe Poderoso.
     /// </summary>
-    private void ExecutePlayerAttack(int extraDamageBonus, bool requireAdjacency)
+    private void ExecutePlayerAttack(EnemyController target, int extraDamageBonus, bool requireAdjacency)
     {
         Vector2I playerCell = GetPlayerCell();
-        Vector2I enemyCell  = GetEnemyCell();
+        Vector2I enemyCell  = GetEnemyCell(target);
 
-        // Adjacência obrigatória para ataques corpo a corpo
         if (requireAdjacency && !EnemyAI.IsAdjacentTo(ToGrid(playerCell), ToGrid(enemyCell)))
             return;
 
         var c = GameState.Instance.Character!;
         int atkMod = RulesEngine.GetAttributeModifier(c, AttributeType.Forca);
 
-        // Oportunista: +4 automático no primeiro ataque do combate se ladino age primeiro (D-08)
+        // Oportunista: +4 automático no primeiro ataque se ladino age primeiro (D-08)
         int opportunistBonus = 0;
-        if (c.Class?.Name == "Ladino" && !_opportunistUsed && _state.PlayerGoesFirst)
+        if (c.Class?.Name == "Ladino" && !_opportunistUsed && _turnOrder[0].IsPlayer)
         {
             opportunistBonus = AbilityResolver.ResolveOpportunist();
             _opportunistUsed = true;
@@ -621,9 +635,9 @@ public partial class CombatManager : Node
         int damageBonus = _nextAttackDamageBonus + extraDamageBonus + opportunistBonus;
         int rollBonus   = _nextAttackRollBonus;
 
-        var r = _logic.ResolveAttack(atkMod, _enemy.Data.Def, 6, _state.PlayerAdvantage, rollBonus, damageBonus);
+        var r = _logic.ResolveAttack(atkMod, target.Data.Def, 6, _state.PlayerAdvantage, rollBonus, damageBonus);
 
-        // Zerar bônus após o ataque — Pitfall 2: nunca antes
+        // Zerar bônus após o ataque
         _nextAttackDamageBonus = 0;
         _nextAttackRollBonus   = 0;
 
@@ -638,31 +652,15 @@ public partial class CombatManager : Node
         }
         else if (r.IsHit)
         {
-            _state.EnemyCurrentHp = Math.Max(0, _state.EnemyCurrentHp - r.Damage);
-            GameState.Instance.Combat.EnemyCurrentHp = _state.EnemyCurrentHp;
-
-            EmitSignal(SignalName.HpChanged,
-                GameState.Instance.Combat.CurrentHp,
-                _state.EnemyCurrentHp);
-
+            ApplyDamageToEnemy(target, r.Damage);
             EmitSignal(SignalName.AttackResolved,
-                _enemy.GlobalPosition, r.Damage, r.IsCrit, false, false, false);
+                target.GlobalPosition, r.Damage, r.IsCrit, false, false, false);
+            if (_state.Phase is TurnPhase.Victory) return;
         }
         else
         {
-            // Miss
             EmitSignal(SignalName.AttackResolved,
-                _enemy.GlobalPosition, 0, false, true, false, false);
-        }
-
-        // Verificar vitória (inimigo morto)
-        if (_state.EnemyCurrentHp <= 0)
-        {
-            LastCombatWasFlee = false;
-            GameState.Instance.Combat.IsInCombat = false;
-            _state.Phase = TurnPhase.Victory;
-            EmitSignal(SignalName.CombatEnded, true);
-            return;
+                target.GlobalPosition, 0, false, true, false, false);
         }
 
         _state.HasActed = true;
@@ -672,17 +670,13 @@ public partial class CombatManager : Node
     {
         _awaitingTarget = false;
         _state.Phase = TurnPhase.EnemyTurn;
-        EmitSignal(SignalName.EnemyTurnStarted);
-        StartEnemyTurn();
+        AdvanceTurn();
     }
 
     // -----------------------------------------------------------------------
-    // Phase 6 — Janela reativa (D-06, RACE-02 Reflexo Élfico, RACE-03 Corpo de Pedra)
+    // Phase 6 — Janela reativa (RACE-02 Reflexo Élfico, RACE-03 Corpo de Pedra)
     // -----------------------------------------------------------------------
 
-    /// <summary>
-    /// Verifica se o personagem atual pode usar uma reação (Elfo ou Anão com uso disponível).
-    /// </summary>
     private bool CanUseReaction()
     {
         var race = GameState.Instance.Character!.Race?.Name;
@@ -691,23 +685,18 @@ public partial class CombatManager : Node
         return false;
     }
 
-    // Botões de reação — HUD chama estes métodos para fechar a janela reativa
-
-    /// <summary>RACE-02 Elfo: inimigo rerola o d20 inteiro (Questão 3 — só o d20, mesmo mod).</summary>
     public void OnReactionElvenReflexesPressed()
     {
         _reactionChoice = "elven_reflexes";
         EmitSignal(SignalName.ReactionWindowClosed);
     }
 
-    /// <summary>RACE-03 Anão: reduz dano recebido em 1d4+1 (clampado em 0).</summary>
     public void OnReactionStoneBodyPressed()
     {
         _reactionChoice = "stone_body";
         EmitSignal(SignalName.ReactionWindowClosed);
     }
 
-    /// <summary>Continuar sem usar reação.</summary>
     public void OnReactionContinuePressed()
     {
         _reactionChoice = "none";
@@ -715,34 +704,36 @@ public partial class CombatManager : Node
     }
 
     // -----------------------------------------------------------------------
-    // Turno do inimigo — IA com delay não-bloqueante + janela reativa (Phase 6)
+    // Turno de um inimigo — delay + movimento + ataque + janela reativa
     // -----------------------------------------------------------------------
 
-    private async void StartEnemyTurn()
+    private async System.Threading.Tasks.Task ExecuteSingleEnemyTurn(EnemyController e)
     {
-        // Delay visual antes do inimigo agir (~0.5s — D-11, NÃO Thread.Sleep)
+        // Delay visual antes do inimigo agir (~0.5s)
         await ToSignal(
             GetTree().CreateTimer(TurnDelay),
             SceneTreeTimer.SignalName.Timeout);
 
-        // Combate pode ter terminado enquanto aguardava (ex: fuga durante animação)
+        // Guard pós-await (Pitfall 1)
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
 
-        Vector2I enemyCellV2  = GetEnemyCell();
+        // Inimigo pode ter morrido enquanto esperava (ex: dano por habilidade reativa)
+        if (_enemyHp[e] <= 0) return;
+
+        Vector2I enemyCellV2  = GetEnemyCell(e);
         Vector2I playerCellV2 = GetPlayerCell();
         GridCell enemyGrid    = ToGrid(enemyCellV2);
         GridCell playerGrid   = ToGrid(playerCellV2);
 
-        // Mover inimigo um passo rumo ao jogador
-        GridCell next = EnemyAI.NextStep(enemyGrid, playerGrid, IsWalkableForEnemy);
+        // Mover inimigo um passo rumo ao jogador (IsWalkableForEnemy bloqueia player + outros vivos)
+        GridCell next = EnemyAI.NextStep(enemyGrid, playerGrid, gc => IsWalkableForEnemy(gc, e));
         if (next.X != enemyGrid.X || next.Y != enemyGrid.Y)
         {
-            _enemy.GlobalPosition = _tileMap.ToGlobal(
+            e.GlobalPosition = _tileMap.ToGlobal(
                 _tileMap.MapToLocal(new Vector2I(next.X, next.Y)));
-            enemyGrid = next; // atualiza célula após mover
+            enemyGrid = next;
         }
 
-        // Recalcular playerGrid (não muda, mas por clareza)
         playerGrid = ToGrid(GetPlayerCell());
 
         // Atacar se adjacente ao jogador
@@ -751,32 +742,30 @@ public partial class CombatManager : Node
             var r = _logic.ResolveAttack(
                 0,
                 RulesEngine.CalculateDefense(GameState.Instance.Character!),
-                _enemy.Data.DamageDie,
+                e.Data.DamageDie,
                 _state.EnemyAdvantage);
 
-            // Janela reativa: só abre se acertou E personagem tem reação disponível (Pitfall 1)
+            // Janela reativa: só abre se acertou E personagem tem reação disponível
             if (r.IsHit && CanUseReaction())
             {
                 EmitSignal(SignalName.ReactionWindowOpened, r.Roll, r.IsHit);
                 _reactionChoice = "none";
                 await ToSignal(this, SignalName.ReactionWindowClosed);
 
-                // Guard: combate pode ter terminado durante a janela (ex: fuga)
+                // Guard pós-await (Pitfall 1)
                 if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
 
                 if (_reactionChoice == "elven_reflexes")
                 {
-                    // Reflexo Élfico: inimigo rerola d20 completo (mesmo mod 0)
                     ConsumeAbility("Reflexo Élfico");
                     r = _logic.ResolveAttack(
                         0,
                         RulesEngine.CalculateDefense(GameState.Instance.Character!),
-                        _enemy.Data.DamageDie,
+                        e.Data.DamageDie,
                         _state.EnemyAdvantage);
                 }
                 else if (_reactionChoice == "stone_body" && r.IsHit)
                 {
-                    // Corpo de Pedra: reduz dano em 1d4+1, clamp mínimo 0 (Pitfall 7)
                     ConsumeAbility("Corpo de Pedra");
                     int reduced = Math.Max(0, r.Damage - AbilityResolver.ResolveStoneBodyReduction(_dice));
                     r = r with { Damage = reduced };
@@ -795,32 +784,28 @@ public partial class CombatManager : Node
                     _player.GlobalPosition, 0, false, true, false, true);
             }
 
-            // Se jogador morreu, ApplyDamageToPlayer já emitiu CombatEnded
             if (_state.Phase is TurnPhase.Defeat) return;
         }
 
-        // Segundo delay antes de devolver controle ao jogador
+        // Segundo delay antes de devolver controle
         await ToSignal(
             GetTree().CreateTimer(TurnDelay),
             SceneTreeTimer.SignalName.Timeout);
 
+        // Guard pós-await (Pitfall 1)
         if (_state.Phase is TurnPhase.Victory or TurnPhase.Defeat) return;
-
-        BeginPlayerTurn();
     }
 
     // -----------------------------------------------------------------------
-    // Aplicar dano ao jogador com clamp e detecção de derrota (T-05-05)
+    // Aplicar dano — jogador e inimigo
     // -----------------------------------------------------------------------
 
     private void ApplyDamageToPlayer(int dmg)
     {
         GameState.Instance.Combat.CurrentHp =
-            Math.Max(0, GameState.Instance.Combat.CurrentHp - dmg); // clamp T-05-05
+            Math.Max(0, GameState.Instance.Combat.CurrentHp - dmg);
 
-        EmitSignal(SignalName.HpChanged,
-            GameState.Instance.Combat.CurrentHp,
-            _state.EnemyCurrentHp);
+        EmitSignal(SignalName.HpChanged, GameState.Instance.Combat.CurrentHp, 0);
 
         if (GameState.Instance.Combat.CurrentHp <= 0)
         {
@@ -828,8 +813,51 @@ public partial class CombatManager : Node
             GameState.Instance.Combat.IsInCombat = false;
             _state.Phase = TurnPhase.Defeat;
             EmitSignal(SignalName.CombatEnded, false);
-            EmitSignal(SignalName.ReactionWindowClosed); // destravar await se janela estiver aberta (T-06-03)
+            EmitSignal(SignalName.ReactionWindowClosed); // destravar await (T-06-03)
         }
+    }
+
+    /// <summary>
+    /// Aplica dano ao inimigo-alvo, emite EnemyHpChanged, verifica vitória coletiva (D-09).
+    /// NÃO remove de _enemies — marca HP=0 e remove da _turnOrder (ver decisão em SUMMARY).
+    /// </summary>
+    private void ApplyDamageToEnemy(EnemyController target, int dmg)
+    {
+        _enemyHp[target] = Math.Max(0, _enemyHp[target] - dmg);
+        int idx = _enemies.IndexOf(target);
+        EmitSignal(SignalName.EnemyHpChanged, idx, _enemyHp[target], target.Data.MaxHp);
+
+        if (_enemyHp[target] <= 0)
+        {
+            RemoveDeadEnemy(target);
+
+            // Verificar vitória coletiva (D-09)
+            if (MultiEnemyLogic.AllEnemiesDead(_enemyHp.Values))
+            {
+                LastCombatWasFlee = false;
+                GameState.Instance.Combat.IsInCombat = false;
+                _state.Phase = TurnPhase.Victory;
+                EmitSignal(SignalName.CombatEnded, true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Remove inimigo morto da _turnOrder e ajusta _turnIndex (Pitfalls 2 e 3).
+    /// NÃO remove de _enemies (índices EnemyIndex permanecem válidos).
+    /// QueueFree do nó acontece aqui (após atualizar estruturas).
+    /// </summary>
+    private void RemoveDeadEnemy(EnemyController enemy)
+    {
+        // Achar posição na _turnOrder pelo EnemyIndex
+        int enemyListIdx = _enemies.IndexOf(enemy);
+        int orderIdx = _turnOrder.FindIndex(c => !c.IsPlayer && c.EnemyIndex == enemyListIdx);
+
+        if (orderIdx >= 0)
+            _turnIndex = TurnOrdering.RemoveAtAdjustingCursor(_turnOrder, orderIdx, _turnIndex);
+
+        // QueueFree o nó Godot após atualizar as estruturas de dados (Pitfall 3)
+        enemy.QueueFree();
     }
 
     // -----------------------------------------------------------------------
@@ -842,47 +870,71 @@ public partial class CombatManager : Node
         return _tileMap.LocalToMap(local);
     }
 
-    private Vector2I GetEnemyCell()
+    private Vector2I GetEnemyCell(EnemyController e)
     {
-        Vector2 local = _tileMap.ToLocal(_enemy.GlobalPosition);
+        Vector2 local = _tileMap.ToLocal(e.GlobalPosition);
         return _tileMap.LocalToMap(local);
     }
 
     private static GridCell ToGrid(Vector2I v) => new GridCell(v.X, v.Y);
 
     // -----------------------------------------------------------------------
-    // Queries públicas para highlights de movimento (CombatScene)
+    // Queries públicas para highlights (CombatScene)
     // -----------------------------------------------------------------------
 
     /// <summary>Célula atual do player (tile coords).</summary>
     public Vector2I GetPlayerCellPublic() => GetPlayerCell();
 
-    /// <summary>Célula atual do inimigo (tile coords).</summary>
-    public Vector2I GetEnemyCellPublic() => GetEnemyCell();
-
-    /// <summary>True se o inimigo está adjacente ao player (atacável neste turno).</summary>
-    public bool IsEnemyAdjacent()
-        => EnemyAI.IsAdjacentTo(ToGrid(GetPlayerCell()), ToGrid(GetEnemyCell()));
+    /// <summary>Célula do inimigo por índice na lista _enemies.</summary>
+    public Vector2I GetEnemyCellPublic(int index) => GetEnemyCell(_enemies[index]);
 
     /// <summary>
-    /// Células dos alvos atacáveis (adjacentes). Hoje 0 ou 1 (inimigo único);
-    /// forward-compat para múltiplos inimigos na Phase 7.
+    /// Compatibilidade: retorna célula do primeiro inimigo vivo.
+    /// Usado por highlights legados que esperam overload sem args.
     /// </summary>
-    public System.Collections.Generic.List<Vector2I> GetAttackableCells()
+    public Vector2I GetEnemyCellPublic()
     {
-        var result = new System.Collections.Generic.List<Vector2I>();
-        if (IsEnemyAdjacent())
-            result.Add(GetEnemyCell());
+        foreach (var e in _enemies)
+            if (_enemyHp[e] > 0) return GetEnemyCell(e);
+        return Vector2I.Zero;
+    }
+
+    /// <summary>True se ao menos 1 inimigo vivo é adjacente ao player.</summary>
+    public bool IsEnemyAdjacent()
+    {
+        GridCell playerGrid = ToGrid(GetPlayerCell());
+        foreach (var e in _enemies)
+        {
+            if (_enemyHp[e] <= 0) continue;
+            if (EnemyAI.IsAdjacentTo(playerGrid, ToGrid(GetEnemyCell(e)))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Células de todos os inimigos vivos adjacentes ao player (D-11, Pitfall 4).
+    /// Filtra HP > 0 antes de checar adjacência (T-07-06).
+    /// </summary>
+    public List<Vector2I> GetAttackableCells()
+    {
+        var result = new List<Vector2I>();
+        GridCell playerGrid = ToGrid(GetPlayerCell());
+        foreach (var e in _enemies)
+        {
+            if (_enemyHp[e] <= 0) continue; // Pitfall 4: filtrar mortos
+            Vector2I cell = GetEnemyCell(e);
+            if (EnemyAI.IsAdjacentTo(playerGrid, ToGrid(cell)))
+                result.Add(cell);
+        }
         return result;
     }
 
     /// <summary>
-    /// Tiles alcançáveis pelo player dentro do budget restante (p/ pintar highlights).
-    /// Vazio se não for fase de movimento ou já caminhando.
+    /// Tiles alcançáveis pelo player dentro do budget restante (para highlights).
     /// </summary>
-    public System.Collections.Generic.List<Vector2I> GetReachableCells()
+    public List<Vector2I> GetReachableCells()
     {
-        var result = new System.Collections.Generic.List<Vector2I>();
+        var result = new List<Vector2I>();
         if (_state is null || !_state.CanMove || _isMoving) return result;
 
         int remaining = _state.MovementBudget - _state.MovementUsed;
@@ -899,33 +951,46 @@ public partial class CombatManager : Node
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Célula passável para o jogador: tile de piso existente, sem parede, sem inimigo.
+    /// Célula passável para o jogador: piso existente, sem parede, sem NENHUM inimigo vivo.
     /// </summary>
     private bool IsWalkable(GridCell gc)
     {
         var cell = new Vector2I(gc.X, gc.Y);
         int source = _tileMap.GetCellSourceId(cell);
-        if (source == -1) return false;            // fora da arena (sem tile)
-        if (source == WallSourceId) return false;  // parede
+        if (source == -1) return false;
+        if (source == WallSourceId) return false;
 
-        // Célula do inimigo bloqueada (não sobreposição — T-05-06)
-        if (cell == GetEnemyCell()) return false;
+        // Bloquear tiles de todos os inimigos vivos (D-08 multi-inimigo)
+        foreach (var e in _enemies)
+        {
+            if (_enemyHp[e] <= 0) continue;
+            if (cell == GetEnemyCell(e)) return false;
+        }
 
         return true;
     }
 
     /// <summary>
-    /// Walkability para o inimigo: bloqueia a célula do jogador (sem sobreposição).
+    /// Walkability para um inimigo específico: bloqueia player + todos os outros inimigos vivos.
+    /// _currentEnemy é passado via parâmetro para evitar captura de campo mutável em lambda.
     /// </summary>
-    private bool IsWalkableForEnemy(GridCell gc)
+    private bool IsWalkableForEnemy(GridCell gc, EnemyController movingEnemy)
     {
         var cell = new Vector2I(gc.X, gc.Y);
         int source = _tileMap.GetCellSourceId(cell);
-        if (source == -1) return false;            // fora da arena
-        if (source == WallSourceId) return false;  // parede
+        if (source == -1) return false;
+        if (source == WallSourceId) return false;
 
-        // Bloqueia célula do jogador
+        // Bloquear célula do jogador
         if (cell == GetPlayerCell()) return false;
+
+        // Bloquear outros inimigos vivos (não o inimigo que está se movendo)
+        foreach (var e in _enemies)
+        {
+            if (e == movingEnemy) continue;
+            if (_enemyHp[e] <= 0) continue;
+            if (cell == GetEnemyCell(e)) return false;
+        }
 
         return true;
     }
