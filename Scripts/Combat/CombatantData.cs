@@ -7,6 +7,24 @@ namespace RuptureBroken.Combat;
 /// </summary>
 public record CombatantData(bool IsPlayer, int InitiativeRoll, int EnemyIndex);
 
+/// <summary>
+/// Lógica auxiliar para combate multi-inimigo (Plan 03).
+/// Métodos estáticos puros sem dependência Godot — testáveis via xUnit.
+/// </summary>
+public static class MultiEnemyLogic
+{
+    /// <summary>
+    /// Retorna true somente quando TODOS os inimigos têm HP &lt;= 0 (D-09).
+    /// Usado pelo CombatManager para verificar vitória coletiva.
+    /// </summary>
+    public static bool AllEnemiesDead(System.Collections.Generic.IEnumerable<int> enemyHps)
+    {
+        foreach (var hp in enemyHps)
+            if (hp > 0) return false;
+        return true;
+    }
+}
+
 public static class TurnOrdering
 {
     /// <summary>Ordena DESC por roll; empate: jogador antes de inimigo (D-07); inimigos por EnemyIndex ASC.</summary>
