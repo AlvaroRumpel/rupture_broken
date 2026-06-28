@@ -116,6 +116,17 @@ public partial class CombatManager : Node
     // -----------------------------------------------------------------------
 
     /// <summary>
+    /// Stub de ponte para múltiplos inimigos (D-01). Delega ao Initialize single-enemy com _enemies[0].
+    /// Body completo substituído na Plan 03 (CombatManager multi-inimigo).
+    /// Guard T-07-05: lista nunca vazia (3 inimigos fixos da CombatScene).
+    /// </summary>
+    public void Initialize(TileMapLayer tileMap, CharacterBody2D player, System.Collections.Generic.List<EnemyController> enemies)
+    {
+        // Stub: usa primeiro inimigo como principal até Plan 03 substituir o body completo
+        Initialize(tileMap, player, enemies.Count > 0 ? enemies[0] : null!);
+    }
+
+    /// <summary>
     /// Inicializa o combate: guarda referências, rola iniciativa única, cria TurnState
     /// e emite InitiativeRolled + HpChanged. Inicia turno do jogador ou do inimigo
     /// conforme resultado de iniciativa (D-10).

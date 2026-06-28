@@ -162,6 +162,7 @@ public partial class WorldScene : Node2D
         GameState.Instance.ReturnPlayerPosition = player.GlobalPosition;
         GameState.Instance.HasReturnPosition    = true;
         GameState.Instance.PendingEnemyId       = _enemy.Name;
+        GameState.Instance.PendingEncounterTier = _enemy.Tier; // D-02: transporta tier para CombatScene
 
         // CallDeferred: signal vem de body_entered (physics callback) — trocar de cena ali
         // remove CollisionObjects durante a callback (erro). Deferir até o fim do frame.

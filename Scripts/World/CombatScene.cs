@@ -24,11 +24,20 @@ public partial class CombatScene : Node2D
     private static readonly Vector2I WallAtlas  = new(0, 0);
 
     private static readonly Vector2I PlayerSpawn = new(2, 5);
-    private static readonly Vector2I EnemySpawn  = new(10, 5);
+
+    // D-03: posições fixas de spawn dos 3 inimigos no lado oposto ao jogador
+    // (10,5) = lane central sempre livre (GenerateArena preserva y==PlayerSpawn.Y)
+    // (10,4) e (10,6) forçados para piso antes do posicionamento (Pitfall 7)
+    private static readonly Vector2I[] EnemySpawns =
+    {
+        new(10, 5),  // lane central garantida livre
+        new(10, 4),
+        new(10, 6)
+    };
 
     private TileMapLayer    _tileMap = null!;
     private CharacterBody2D _player  = null!;
-    private EnemyController _enemy   = null!;
+    private System.Collections.Generic.List<EnemyController> _enemies = new();
     private Camera2D        _camera  = null!;
 
     private CombatGridOverlay _grid  = null!;
@@ -39,7 +48,6 @@ public partial class CombatScene : Node2D
     {
         _tileMap = GetNode<TileMapLayer>("TileMapLayer");
         _player  = GetNode<CharacterBody2D>("CombatPlayer");
-        _enemy   = GetNode<EnemyController>("CombatEnemy");
         _camera  = GetNode<Camera2D>("Camera2D");
 
         GenerateArena();
@@ -50,9 +58,32 @@ public partial class CombatScene : Node2D
         MoveChild(_grid, _tileMap.GetIndex() + 1);
         _grid.Setup(_tileMap, ArenaWidth, ArenaHeight);
 
-        // Spawns fixos (player esquerda, inimigo direita)
+        // Spawn do player (lado esquerdo)
         _player.GlobalPosition = _tileMap.ToGlobal(_tileMap.MapToLocal(PlayerSpawn));
-        _enemy.GlobalPosition  = _tileMap.ToGlobal(_tileMap.MapToLocal(EnemySpawn));
+
+        // Garantir piso nos 3 tiles de spawn dos inimigos (Pitfall 7 — GenerateArena pode ter colocado parede em y=4/6)
+        foreach (var s in EnemySpawns)
+            _tileMap.SetCell(s, FloorSourceId, FloorAtlas);
+
+        // Spawn dinâmico de 3 inimigos: 1 do tier + 2 Fracos (D-01, D-02, D-03)
+        // O nó "CombatEnemy" da .tscn serve de template; os demais são duplicados por código (evita Pitfall 6)
+        var template = GetNode<EnemyController>("CombatEnemy");
+        var tier = GameState.Instance.PendingEncounterTier;  // D-02: tier lido do GameState
+
+        for (int i = 0; i < 3; i++)
+        {
+            EnemyController ec = (i == 0)
+                ? template
+                : (EnemyController)template.Duplicate();
+
+            // Setar tier ANTES de AddChild para que _Ready leia o valor correto
+            ec.Tier = (i == 0) ? tier : EnemyTier.Fraco;  // D-01: 1 do tier + 2 Fracos
+
+            if (i != 0) AddChild(ec);
+
+            ec.GlobalPosition = _tileMap.ToGlobal(_tileMap.MapToLocal(EnemySpawns[i]));
+            _enemies.Add(ec);
+        }
 
         // Câmera estática centrada na arena
         _camera.Position = _tileMap.MapToLocal(new Vector2I(ArenaWidth / 2, ArenaHeight / 2));
@@ -77,7 +108,8 @@ public partial class CombatScene : Node2D
         _combat.Connect("TargetingChanged",              Callable.From<bool>(OnTargetingChanged));
         _combat.Connect("CombatEnded",                   Callable.From<bool>(OnCombatEnded));
 
-        _combat.Initialize(_tileMap, _player, _enemy);
+        // Stub: Initialize com lista — body completo implementado na Plan 03
+        _combat.Initialize(_tileMap, _player, _enemies);
     }
 
     public override void _ExitTree()
