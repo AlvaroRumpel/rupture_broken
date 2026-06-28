@@ -140,7 +140,7 @@ public partial class CombatScene : Node2D
             {
                 if (y == PlayerSpawn.Y) continue;                         // lane central livre
                 var cell = new Vector2I(x, y);
-                if (cell == PlayerSpawn || cell == EnemySpawn) continue;
+                if (cell == PlayerSpawn || System.Array.IndexOf(EnemySpawns, cell) >= 0) continue;
                 if (rng.NextDouble() < 0.12)
                     _tileMap.SetCell(cell, WallSourceId, WallAtlas);
             }
