@@ -116,11 +116,12 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   2. AI move inimigo para perto do jogador e ataca no turno
   3. Inimigo morre quando HP ≤ 0, removido do combate
   4. Combate com 2-3 inimigos resolve sem travar ou crashar
-**Plans**: 4 plans
+**Plans**: 5 plans
   - [x] 07-01-PLAN.md — Wave 1 (TDD): enum EnemyTier + fábricas Medio/Forte/Chefe/ForTier + record CombatantData (ordenação de iniciativa, remoção de cursor) + testes xUnit
   - [x] 07-02-PLAN.md — Wave 2: GameState.PendingEncounterTier + EnemyController [Export] Tier/cor + WorldScene salva tier + CombatScene spawna 3 inimigos (1 do tier + 2 Fracos)
   - [x] 07-03-PLAN.md — Wave 3: refactor CombatManager para List&lt;EnemyController&gt; (iniciativa individual, loop multi-turno, remoção de mortos, vitória coletiva, ataque ao alvo clicado) + testes MultiEnemy
   - [x] 07-04-PLAN.md — Wave 4: CombatHUD lista de iniciativa com HP por combatente (EnemyHpChanged) + checkpoint verificação humana combate 1-vs-3
+  - [ ] 07-05-PLAN.md — Wave 5 (gap closure): CR-01 re-sincroniza ec.Data no template spawn + CR-02 bounds check em GetEnemyCellPublic
 
 
 ### Phase 8: Demo Jogável
@@ -144,5 +145,5 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 | 4. Mapa Isométrico | 3/3 | Complete    | 2026-06-24 |
 | 5. Sistema de Combate | 0/4 | Not started | - |
 | 6. Habilidades e Poderes | 0/3 | Not started | - |
-| 7. Inimigos e AI | 0/4 | Planned | - |
+| 7. Inimigos e AI | 0/5 | Planned | - |
 | 8. Demo Jogável | 0/TBD | Not started | - |
