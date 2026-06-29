@@ -2,21 +2,21 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 7
+current_phase: 8
 status: Ready to plan
-last_updated: "2026-06-28T02:45:59.430Z"
+last_updated: "2026-06-29T13:46:54.152Z"
 progress:
   total_phases: 8
-  completed_phases: 5
-  total_plans: 23
-  completed_plans: 22
+  completed_phases: 6
+  total_plans: 28
+  completed_plans: 27
   percent: 96
 ---
 
 # Project State — rupture_broken
 
 **Last updated:** 2026-06-26
-**Current Phase:** 7
+**Current Phase:** 8
 **Milestone:** 1 — Demo Jogável
 
 ## Status
