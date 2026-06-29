@@ -191,21 +191,40 @@ public partial class CombatScene : Node2D
             return;
         }
 
-        CombatEndPopup.Show(UILayer.Instance, playerWon, () =>
+        if (playerWon)
         {
-            if (playerWon)
+            // Vitória: registra inimigo derrotado e salva slot ativo
+            GameState.Instance.DefeatedEnemyIds.Add(GameState.Instance.PendingEnemyId);
+            GameState.Instance.SaveCurrentSlot();
+
+            // Chefe derrotado → tela DEMO COMPLETA (D-09, Pitfall 6: comparar node name exato)
+            if (GameState.Instance.PendingEnemyId == "EnemyChefe")
             {
-                GameState.Instance.DefeatedEnemyIds.Add(GameState.Instance.PendingEnemyId);
+                DemoCompletePopup.Show(UILayer.Instance, () =>
+                {
+                    SceneManager.Instance.GoTo("res://Scenes/MainMenu.tscn");
+                });
             }
             else
             {
-                // Derrota: reseta HP e volta sem posição de retorno (spawn default)
-                GameState.Instance.Combat.CurrentHp =
-                    RulesEngine.CalculateMaxHp(GameState.Instance.Character!);
-                GameState.Instance.HasReturnPosition = false;
+                // Vitória normal: popup padrão e retorna ao mundo
+                CombatEndPopup.Show(UILayer.Instance, true, () => ReturnToWorld());
             }
-            ReturnToWorld();
-        });
+        }
+        else
+        {
+            // Derrota: reseta HP em memória para a sessão atual (não salva no disco — T-08-08/D-10)
+            GameState.Instance.Combat.CurrentHp =
+                RulesEngine.CalculateMaxHp(GameState.Instance.Character!);
+            GameState.Instance.HasReturnPosition = false;
+
+            // Mostra GAME OVER → Menu Principal (NÃO chama SaveCurrentSlot — save preservado)
+            GameOverPopup.Show(UILayer.Instance, () =>
+            {
+                GameState.Instance.Combat.IsInCombat = false;
+                SceneManager.Instance.GoTo("res://Scenes/MainMenu.tscn");
+            });
+        }
     }
 
     private void ReturnToWorld()
