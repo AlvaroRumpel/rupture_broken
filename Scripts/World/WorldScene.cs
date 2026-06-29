@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using RuptureBroken.Combat;
 using RuptureBroken.Systems;
 using RuptureBroken.UI;
@@ -7,12 +8,12 @@ using RuptureBroken.UI;
 namespace RuptureBroken.World;
 
 /// <summary>
-/// Script da WorldScene: gera arena 10×10 procedural, assina o signal CombatTriggered
-/// do EnemyController e transiciona para a CombatScene separada quando o player entra no aggro.
+/// Script da WorldScene: gera arena 10×10 procedural, gerencia lista de 7 EnemyControllers
+/// com progressão de tier (3 Fracos → 2 Médios → 1 Forte → 1 Chefe — D-07), assina
+/// CombatTriggered de cada um e transiciona para a CombatScene separada.
 ///
-/// Combate é cena separada (CombatScene.tscn — reverte D-20). Ao disparar, salva estado de
-/// retorno em GameState e troca de cena via SceneManager. Ao voltar, restaura posição do player
-/// e remove inimigos derrotados.
+/// Inimigos derrotados não respawnam (DefeatedEnemyIds — D-08).
+/// Progresso persistido via SaveCurrentSlot após restaurar/limpar inimigos (D-15).
 ///
 /// Source IDs do TileSet (configurados manualmente no editor Godot, Plan 03 checkpoint):
 ///   FloorSourceId = 0 — piso passável (sem physics layer)
@@ -21,10 +22,7 @@ namespace RuptureBroken.World;
 public partial class WorldScene : Node2D
 {
     private TileMapLayer _tileMap = null!;
-    private EnemyController _enemy = null!;
-
-    // Botão de Descanso Longo (exploração) — REST-01, D-19
-    private Button? _restLongButton;
+    private List<EnemyController> _enemies = new();
 
     // IDs dos tile sources no IsoTileSet.tres (definidos no editor Godot)
     private const int FloorSourceId = 0;
@@ -37,72 +35,50 @@ public partial class WorldScene : Node2D
     // Posição do inimigo no centro da grid (tile 5,5)
     private const int Center = 5;
 
+    // Nomes fixos dos 7 EnemyControllers na cena (D-07)
+    private static readonly string[] EnemyNodeNames =
+    {
+        "EnemyFraco1", "EnemyFraco2", "EnemyFraco3",
+        "EnemyMedio1", "EnemyMedio2",
+        "EnemyForte1",
+        "EnemyChefe"
+    };
+
     public override void _Ready()
     {
         _tileMap = GetNode<TileMapLayer>("TileMapLayer");
-        _enemy   = GetNode<EnemyController>("EnemyController");
 
         GenerateArena();
 
-        // Inimigo derrotado não respawna ao voltar do combate
-        if (GameState.Instance.DefeatedEnemyIds.Contains(_enemy.Name))
+        // Carregar e registrar os 7 EnemyControllers por nome fixo
+        foreach (var nodeName in EnemyNodeNames)
         {
-            _enemy.QueueFree();
-        }
-        else
-        {
-            // Assinar signal de combate (sem payload — Pitfall 1)
-            _enemy.CombatTriggered += OnCombatTriggered;
+            var ec = GetNodeOrNull<EnemyController>(nodeName);
+            if (ec is null)
+            {
+                GD.PrintErr($"WorldScene: EnemyController '{nodeName}' não encontrado na cena.");
+                continue;
+            }
+
+            // Inimigos derrotados não respawnam (D-08)
+            if (GameState.Instance.DefeatedEnemyIds.Contains(ec.Name))
+            {
+                ec.QueueFree();
+            }
+            else
+            {
+                var captured = ec; // captura para o lambda
+                ec.CombatTriggered += () => OnCombatTriggered(captured);
+                _enemies.Add(ec);
+            }
         }
 
         RestorePlayerOnReturn();
 
-        // Botão de Descanso Longo na exploração (REST-01, D-19)
-        _restLongButton = new Button
-        {
-            Text = "Descanso Longo",
-            CustomMinimumSize = new Vector2(160f, 40f),
-        };
+        // Persiste estado após restaurar/limpar inimigos (D-08/D-15)
+        GameState.Instance.SaveCurrentSlot();
 
-        // Âncora no canto superior direito com margem
-        _restLongButton.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        _restLongButton.OffsetLeft   = -170f;
-        _restLongButton.OffsetRight  =  -10f;
-        _restLongButton.OffsetTop    =   10f;
-        _restLongButton.OffsetBottom =   50f;
-
-        _restLongButton.Pressed += OnRestLong;
-        UILayer.Instance.AddChild(_restLongButton);
         UILayer.Instance.SetHudVisible(true);
-    }
-
-    public override void _ExitTree()
-    {
-        // Botão vive no UILayer persistente — limpar ao trocar de cena (evita vazar p/ CombatScene)
-        _restLongButton?.QueueFree();
-        _restLongButton = null;
-    }
-
-    /// <summary>
-    /// Ao voltar do combate: restaura a posição do player. Se o inimigo continua vivo
-    /// (caso de fuga), empurra o player para fora do raio de aggro p/ evitar re-trigger imediato.
-    /// </summary>
-    private void RestorePlayerOnReturn()
-    {
-        if (!GameState.Instance.HasReturnPosition) return;
-        GameState.Instance.HasReturnPosition = false;
-
-        var player = GetNode<CharacterBody2D>("Player");
-        player.GlobalPosition = GameState.Instance.ReturnPlayerPosition;
-
-        // Inimigo ainda vivo = foi fuga → reposicionar player fora do aggro
-        bool enemyAlive = IsInstanceValid(_enemy) && !_enemy.IsQueuedForDeletion();
-        if (enemyAlive)
-        {
-            Vector2 away = player.GlobalPosition - _enemy.GlobalPosition;
-            if (away.Length() < 1f) away = Vector2.Right;
-            player.GlobalPosition = _enemy.GlobalPosition + away.Normalized() * (_enemy.AggroRadius + 48f);
-        }
     }
 
     // -----------------------------------------------------------------------
@@ -152,17 +128,17 @@ public partial class WorldScene : Node2D
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Handler do signal CombatTriggered. Salva estado de retorno em GameState e
-    /// transiciona para a CombatScene separada via SceneManager.
+    /// Handler do signal CombatTriggered. Recebe o EnemyController que disparou,
+    /// salva estado de retorno em GameState e transiciona para a CombatScene separada.
     /// </summary>
-    private void OnCombatTriggered()
+    private void OnCombatTriggered(EnemyController triggerer)
     {
         var player = GetNode<CharacterBody2D>("Player");
 
         GameState.Instance.ReturnPlayerPosition = player.GlobalPosition;
         GameState.Instance.HasReturnPosition    = true;
-        GameState.Instance.PendingEnemyId       = _enemy.Name;
-        GameState.Instance.PendingEncounterTier = _enemy.Tier; // D-02: transporta tier para CombatScene
+        GameState.Instance.PendingEnemyId       = triggerer.Name;
+        GameState.Instance.PendingEncounterTier = triggerer.Tier; // D-02: transporta tier para CombatScene
 
         // CallDeferred: signal vem de body_entered (physics callback) — trocar de cena ali
         // remove CollisionObjects durante a callback (erro). Deferir até o fim do frame.
@@ -170,18 +146,32 @@ public partial class WorldScene : Node2D
     }
 
     // -----------------------------------------------------------------------
-    // Descanso Longo — exploração (REST-01, D-19)
+    // Restauração ao voltar do combate
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Recupera HP total e reseta usos de habilidades.
-    /// Guard: nunca executa durante combate (T-05-12).
+    /// Ao voltar do combate: restaura a posição do player. Se algum inimigo vivo
+    /// causou fuga, empurra o player fora do raio de aggro para evitar re-trigger imediato.
     /// </summary>
-    private void OnRestLong()
+    private void RestorePlayerOnReturn()
     {
-        if (GameState.Instance.Combat.IsInCombat) return; // guard T-05-12
-        // D-18: magias resetadas por RulesEngine.RestLong (verificado) —
-        // SimpleSpellsRemaining = 3, StrongSpellsRemaining = 1, AbilityUsesRemaining.Clear()
-        RulesEngine.RestLong(GameState.Instance.Combat, GameState.Instance.Character!);
+        if (!GameState.Instance.HasReturnPosition) return;
+        GameState.Instance.HasReturnPosition = false;
+
+        var player = GetNode<CharacterBody2D>("Player");
+        player.GlobalPosition = GameState.Instance.ReturnPlayerPosition;
+
+        // Verificar se algum inimigo vivo ainda tem aggro (caso de fuga)
+        foreach (var ec in _enemies)
+        {
+            bool stillAlive = IsInstanceValid(ec) && !ec.IsQueuedForDeletion();
+            if (stillAlive)
+            {
+                Vector2 away = player.GlobalPosition - ec.GlobalPosition;
+                if (away.Length() < 1f) away = Vector2.Right;
+                player.GlobalPosition = ec.GlobalPosition + away.Normalized() * (ec.AggroRadius + 48f);
+                break; // reposicionar apenas uma vez (o inimigo mais próximo)
+            }
+        }
     }
 }

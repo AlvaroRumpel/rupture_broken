@@ -41,15 +41,94 @@ enabled = true
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
 
-[node name="EnemyController" type="CharacterBody2D" parent="."]
-position = Vector2(0, 160)
+[node name="EnemyFraco1" type="CharacterBody2D" parent="."]
+position = Vector2(-160, -80)
 y_sort_enabled = true
 script = ExtResource("4_enemy_ctrl")
+Tier = 0
 
-[node name="Sprite2D" type="Sprite2D" parent="EnemyController"]
+[node name="Sprite2D" type="Sprite2D" parent="EnemyFraco1"]
 
-[node name="AggroArea" type="Area2D" parent="EnemyController"]
+[node name="AggroArea" type="Area2D" parent="EnemyFraco1"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyController/AggroArea"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyFraco1/AggroArea"]
 
-[connection signal="body_entered" from="EnemyController/AggroArea" to="EnemyController" method="OnAggroAreaBodyEntered"]
+[node name="EnemyFraco2" type="CharacterBody2D" parent="."]
+position = Vector2(160, -80)
+y_sort_enabled = true
+script = ExtResource("4_enemy_ctrl")
+Tier = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="EnemyFraco2"]
+
+[node name="AggroArea" type="Area2D" parent="EnemyFraco2"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyFraco2/AggroArea"]
+
+[node name="EnemyFraco3" type="CharacterBody2D" parent="."]
+position = Vector2(0, -160)
+y_sort_enabled = true
+script = ExtResource("4_enemy_ctrl")
+Tier = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="EnemyFraco3"]
+
+[node name="AggroArea" type="Area2D" parent="EnemyFraco3"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyFraco3/AggroArea"]
+
+[node name="EnemyMedio1" type="CharacterBody2D" parent="."]
+position = Vector2(-200, 80)
+y_sort_enabled = true
+script = ExtResource("4_enemy_ctrl")
+Tier = 1
+
+[node name="Sprite2D" type="Sprite2D" parent="EnemyMedio1"]
+
+[node name="AggroArea" type="Area2D" parent="EnemyMedio1"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyMedio1/AggroArea"]
+
+[node name="EnemyMedio2" type="CharacterBody2D" parent="."]
+position = Vector2(200, 80)
+y_sort_enabled = true
+script = ExtResource("4_enemy_ctrl")
+Tier = 1
+
+[node name="Sprite2D" type="Sprite2D" parent="EnemyMedio2"]
+
+[node name="AggroArea" type="Area2D" parent="EnemyMedio2"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyMedio2/AggroArea"]
+
+[node name="EnemyForte1" type="CharacterBody2D" parent="."]
+position = Vector2(0, 240)
+y_sort_enabled = true
+script = ExtResource("4_enemy_ctrl")
+Tier = 2
+
+[node name="Sprite2D" type="Sprite2D" parent="EnemyForte1"]
+
+[node name="AggroArea" type="Area2D" parent="EnemyForte1"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyForte1/AggroArea"]
+
+[node name="EnemyChefe" type="CharacterBody2D" parent="."]
+position = Vector2(0, 400)
+y_sort_enabled = true
+script = ExtResource("4_enemy_ctrl")
+Tier = 3
+
+[node name="Sprite2D" type="Sprite2D" parent="EnemyChefe"]
+
+[node name="AggroArea" type="Area2D" parent="EnemyChefe"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EnemyChefe/AggroArea"]
+
+[connection signal="body_entered" from="EnemyFraco1/AggroArea" to="EnemyFraco1" method="OnAggroAreaBodyEntered"]
+[connection signal="body_entered" from="EnemyFraco2/AggroArea" to="EnemyFraco2" method="OnAggroAreaBodyEntered"]
+[connection signal="body_entered" from="EnemyFraco3/AggroArea" to="EnemyFraco3" method="OnAggroAreaBodyEntered"]
+[connection signal="body_entered" from="EnemyMedio1/AggroArea" to="EnemyMedio1" method="OnAggroAreaBodyEntered"]
+[connection signal="body_entered" from="EnemyMedio2/AggroArea" to="EnemyMedio2" method="OnAggroAreaBodyEntered"]
+[connection signal="body_entered" from="EnemyForte1/AggroArea" to="EnemyForte1" method="OnAggroAreaBodyEntered"]
+[connection signal="body_entered" from="EnemyChefe/AggroArea" to="EnemyChefe" method="OnAggroAreaBodyEntered"]
