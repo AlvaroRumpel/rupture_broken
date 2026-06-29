@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 GameState="*res://Scripts/Systems/GameState.cs"
 SceneManager="*res://Scripts/Systems/SceneManager.cs"
 UILayer="*res://Scenes/UI.tscn"
+AudioManager="*res://Scripts/Systems/AudioManager.cs"
 
 [display]
 

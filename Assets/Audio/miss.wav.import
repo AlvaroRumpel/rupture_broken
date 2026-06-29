@@ -1,0 +1,25 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bnvk6mss3f8gy"
+path="res://.godot/imported/miss.wav-nvk6mss3f8gy.sample"
+metadata={
+"vram_texture": false
+}
+
+[deps]
+
+source_file="res://Assets/Audio/miss.wav"
+dest_files=["res://.godot/imported/miss.wav-nvk6mss3f8gy.sample"]
+
+[params]
+
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=0
