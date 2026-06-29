@@ -10,7 +10,12 @@ public partial class EnemyController : CharacterBody2D
     [Signal] public delegate void CombatTriggeredEventHandler();
 
     /// <summary>Tier de dificuldade do inimigo — configurável via [Export] no editor (D-12 a D-15).</summary>
-    [Export] public EnemyTier Tier { get; set; } = EnemyTier.Fraco;
+    private EnemyTier _tier = EnemyTier.Fraco;
+    [Export] public EnemyTier Tier
+    {
+        get => _tier;
+        set { _tier = value; Data = EnemyData.ForTier(value); } // CR-01: auto-sincroniza Data ao mudar Tier
+    }
 
     [Export] public float AggroRadius { get; set; } = 128.0f; // ~2 tiles (D-06, exportável)
 

@@ -897,7 +897,11 @@ public partial class CombatManager : Node
     public Vector2I GetPlayerCellPublic() => GetPlayerCell();
 
     /// <summary>Célula do inimigo por índice na lista _enemies.</summary>
-    public Vector2I GetEnemyCellPublic(int index) => GetEnemyCell(_enemies[index]);
+    public Vector2I GetEnemyCellPublic(int index)
+    {
+        if (index < 0 || index >= _enemies.Count) return Vector2I.Zero;
+        return GetEnemyCell(_enemies[index]);
+    }
 
     /// <summary>
     /// Compatibilidade: retorna célula do primeiro inimigo vivo.
