@@ -24,13 +24,13 @@ O sistema Guri funcionando digitalmente: criar personagem (raça + classe + atri
 - [x] Exploração isométrica: personagem se move em mapa 2D isométrico pixel art com câmera, colisão e trigger de combate (Validado em Phase 04: mapa-isom-trico)
 - [x] Habilidades de classe no combate: Golpe Poderoso, Ataque Oportunista, Magia Arcana, Cura Sagrada com cooldowns corretos (Validado em Phase 06: habilidades-e-poderes)
 - [x] Poderes raciais no combate: Determinação Humana (1x/descanso longo), Reflexo Élfico, Corpo de Pedra, Fúria Orc com cooldowns corretos (Validado em Phase 06: habilidades-e-poderes)
+- [x] 4 tiers de inimigo (Fraco/Médio/Forte/Chefe) com stats Guri corretos, AI básica de movimento+ataque, combate 1-vs-3 com HUD de iniciativa multi-inimigo (Validado em Phase 07: inimigos-e-ai)
 
 ### Active
 
 - [ ] Criação de personagem: escolher raça (Humano/Elfo/Anão/Orc), classe (Guerreiro/Ladino/Mago/Clérigo), distribuir 5 pontos de atributo, selecionar perícias
 - [ ] Sistema de dados: rolagens d4, d6, d8, d10, d20 com resultados visíveis
 - [ ] Combate turn-based: iniciativa (1d20+Agilidade), movimento + ação por turno, ataque (1d20+atributo vs Defesa), HP, condições básicas
-- [ ] Inimigos básicos: fraco/médio/forte/chefe com stats do sistema Guri
 - [ ] Vantagem e Desvantagem: rolar 2d20 e usar melhor/pior
 - [ ] Críticos: 20 natural = crítico, 1 natural = falha crítica
 - [ ] Descanso curto (1d6 cura) e descanso longo (cura total)
@@ -94,4 +94,4 @@ Este documento evolui em transições de fase e marcos de milestone.
 4. Atualizar Context com estado atual
 
 ---
-*Last updated: 2026-06-27 — Phase 06 habilidades-e-poderes complete*
+*Last updated: 2026-06-29 — Phase 07 inimigos-e-ai complete*
