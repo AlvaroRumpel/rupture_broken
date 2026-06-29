@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bootstrap_scene"]
+
+[ext_resource type="Script" uid="uid://bootstrap_script" path="res://Scripts/UI/Bootstrap.cs" id="1_bootstrap_script"]
+
+[node name="Bootstrap" type="Node"]
+script = ExtResource("1_bootstrap_script")

@@ -40,6 +40,12 @@ public partial class GameState : Node
     /// <summary>Slot ativo da sessão (1–3). D-19.</summary>
     public int CurrentSlot { get; set; } = 1;
 
+    /// <summary>Modo de slot pendente: 0 = NewGame, 1 = Continue. D-16/D-17.</summary>
+    public int PendingSlotMode { get; set; } = 0;
+
+    /// <summary>True quando HowToPlay foi aberta manualmente pelo MainMenu (não 1ª execução). D-06.</summary>
+    public bool HowToPlayFromMenu { get; set; } = false;
+
     public override void _Ready()
     {
         Instance = this;
