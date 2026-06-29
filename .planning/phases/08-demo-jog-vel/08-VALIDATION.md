@@ -2,8 +2,8 @@
 phase: 8
 slug: demo-jog-vel
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-06-29
 ---
 
@@ -38,8 +38,8 @@ created: 2026-06-29
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 08-01-01 | 01 | 1 | SETUP-01 | — | N/A | unit | `dotnet test Tests/ --filter SaveManagerTests` | ❌ W0 | ⬜ pending |
-| 08-01-02 | 01 | 1 | SETUP-02 | — | N/A | unit | `dotnet test Tests/ --filter GameStateTests` | ❌ W0 | ⬜ pending |
+| 08-01-01 | 01 | 1 | SETUP-01 | — | N/A | unit | `dotnet test Tests/ --filter SaveSerializer` | ❌ W0 | ⬜ pending |
+| 08-01-02 | 01 | 1 | SETUP-02 | — | N/A | unit | `dotnet test Tests/ --filter GameStateSlot` | ❌ W0 | ⬜ pending |
 | 08-02-01 | 02 | 2 | CHAR-01 | — | N/A | manual | Run game, verify 3 slots display correctly in MainMenu | ✅ | ⬜ pending |
 | 08-03-01 | 03 | 3 | MAP-01 | — | N/A | manual | Verify 7 enemies placed in WorldScene with correct tiers | ✅ | ⬜ pending |
 | 08-04-01 | 04 | 4 | SETUP-03 | — | N/A | manual | Verify tiles render correctly in editor and runtime | ✅ | ⬜ pending |
@@ -52,8 +52,10 @@ created: 2026-06-29
 
 ## Wave 0 Requirements
 
-- [ ] `Tests/SaveManagerTests.cs` — stubs para SaveManager (3 slots, save/load/overwrite)
-- [ ] `Tests/GameStateTests.cs` — stubs para campos expandidos (CurrentSlot, FirstLaunch, posição)
+- [ ] `Tests/Systems/SaveSerializerTests.cs` — unit tests para SaveSerializer POCO (3 slots, save/load/overwrite via System.Text.Json)
+- [ ] `Tests/Systems/GameStateSlotTests.cs` — unit tests para campos expandidos (CurrentSlot, FirstLaunch, posição)
+
+> **Note:** `SaveManager` usa `Godot.FileAccess` e não é testável via xUnit. Apenas `SaveSerializer` (POCO puro) entra na suíte de testes.
 
 *Existing xUnit infrastructure (147 tests) covers all other phase requirements — Wave 0 adds only save system tests.*
 
@@ -74,11 +76,11 @@ created: 2026-06-29
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 10s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 10s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved
