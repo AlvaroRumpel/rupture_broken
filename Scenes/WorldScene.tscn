@@ -1,15 +1,19 @@
-[gd_scene load_steps=7 format=3 uid="uid://world_scene"]
+[gd_scene load_steps=9 format=3 uid="uid://world_scene"]
 
 [ext_resource type="Script" path="res://Scripts/Character/PlayerController.cs" id="1_player_ctrl"]
 [ext_resource type="TileSet" path="res://Resources/IsoTileSet.tres" id="2_tileset"]
 [ext_resource type="Script" path="res://Scripts/World/WorldScene.cs" id="3_world_scene"]
 [ext_resource type="Script" path="res://Scripts/Combat/EnemyController.cs" id="4_enemy_ctrl"]
+[ext_resource type="Script" path="res://Scripts/World/CampfireInteraction.cs" id="5_campfire"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(32, 16)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_2"]
 size = Vector2(1920, 1080)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1"]
+radius = 40.0
 
 [node name="WorldScene" type="Node2D"]
 script = ExtResource("3_world_scene")
@@ -40,6 +44,23 @@ shape = SubResource("RectangleShape2D_1")
 enabled = true
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
+
+[node name="Campfire" type="Node2D" parent="."]
+position = Vector2(-320, 160)
+script = ExtResource("5_campfire")
+
+[node name="Area2D" type="Area2D" parent="Campfire"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Campfire/Area2D"]
+shape = SubResource("CircleShape2D_1")
+
+[node name="Prompt" type="Label" parent="Campfire"]
+offset_left = -60.0
+offset_top = -48.0
+offset_right = 60.0
+offset_bottom = -24.0
+text = "E — Descansar"
+horizontal_alignment = 1
 
 [node name="EnemyFraco1" type="CharacterBody2D" parent="."]
 position = Vector2(-160, -80)
