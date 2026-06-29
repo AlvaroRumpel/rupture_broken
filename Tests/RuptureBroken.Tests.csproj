@@ -45,5 +45,7 @@
     <Compile Include="../Scripts/Combat/TurnState.cs" />
     <Compile Include="../Scripts/Combat/EnemyAI.cs" />
     <Compile Include="../Scripts/Combat/CombatantData.cs" />
+    <Compile Include="../Scripts/Systems/SaveData.cs" />
+    <Compile Include="../Scripts/Systems/SaveSerializer.cs" />
   </ItemGroup>
 </Project>
