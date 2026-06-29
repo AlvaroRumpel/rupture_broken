@@ -133,7 +133,13 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
   2. Nenhuma regra do sistema Guri violada (verificado contra vault)
   3. Build desktop (Windows) roda fora do Godot editor
   4. Arena com 2-3 inimigos configurados e funcionando
-**Plans**: TBD
+**Plans**: 6 plans
+  - [ ] 08-01-PLAN.md — Infra de save multi-slot (SaveData/SaveSerializer POCO + SaveManager + GameState expandido)
+  - [ ] 08-02-PLAN.md — Bootstrap 1ª execução + MainMenu 4 botões + SaveSlotScreen + Como Jogar
+  - [ ] 08-03-PLAN.md — WorldScene 7 inimigos + fogueira (descanso E) + telas DEMO COMPLETA/GAME OVER
+  - [ ] 08-04-PLAN.md — Sprites reais CC0 (player tint/raça, inimigo tint/tier, tiles isométricos, fogueira)
+  - [ ] 08-05-PLAN.md — AudioManager autoload (pool) + SFX CC0 (ataque/hit/miss/cura/morte)
+  - [ ] 08-06-PLAN.md — Export Windows standalone self-contained (.NET embutido)
 
 ## Progress
 
@@ -146,4 +152,4 @@ RPG narrativo isométrico pixel art em Godot 4 digitalizando o sistema RPG dos G
 | 5. Sistema de Combate | 0/4 | Not started | - |
 | 6. Habilidades e Poderes | 0/3 | Not started | - |
 | 7. Inimigos e AI | 0/5 | Planned | - |
-| 8. Demo Jogável | 0/TBD | Not started | - |
+| 8. Demo Jogável | 0/6 | Planned | - |
