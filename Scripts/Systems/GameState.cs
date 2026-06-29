@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using RuptureBroken.Character;
@@ -34,13 +35,72 @@ public partial class GameState : Node
     /// <summary>Inimigos já derrotados — não respawnam ao voltar à WorldScene.</summary>
     public HashSet<string> DefeatedEnemyIds { get; } = new();
 
+    // ----- Sistema multi-slot (Phase 8, D-13/D-14/D-15/D-18/D-19) -----
+
+    /// <summary>Slot ativo da sessão (1–3). D-19.</summary>
+    public int CurrentSlot { get; set; } = 1;
+
     public override void _Ready()
     {
         Instance = this;
         GD.Print("GameState initialized");
     }
 
-    // Serializa CharacterData → CharacterResource → disco (user://character.tres) — D-02
+    // ----- Métodos multi-slot -----
+
+    /// <summary>
+    /// Salva o estado completo do personagem no slot ativo via SaveManager. D-15.
+    /// No-op se Character for null.
+    /// </summary>
+    public void SaveCurrentSlot()
+    {
+        if (Character is null) return;
+        var data = SaveSerializer.ToSaveData(
+            Character,
+            Combat.CurrentHp,
+            DefeatedEnemyIds,
+            ReturnPlayerPosition.X,
+            ReturnPlayerPosition.Y);
+        SaveManager.Save(CurrentSlot, data);
+    }
+
+    /// <summary>
+    /// Carrega o slot indicado, restaurando Character, HP, DefeatedEnemyIds e posição.
+    /// Retorna false se o slot não existir ou estiver corrompido. D-15.
+    /// </summary>
+    public bool LoadSlot(int slot)
+    {
+        var data = SaveManager.Load(slot);
+        if (data is null) return false;
+        Character = SaveSerializer.FromSaveData(data);
+        Combat.CurrentHp = data.CurrentHp;
+        DefeatedEnemyIds.Clear();
+        foreach (var id in data.DefeatedEnemyIds)
+            DefeatedEnemyIds.Add(id);
+        ReturnPlayerPosition = new Vector2(data.PlayerX, data.PlayerY);
+        HasReturnPosition = true;
+        CurrentSlot = slot;
+        return true;
+    }
+
+    /// <summary>Retorna true se qualquer um dos 3 slots tiver um save. D-18: habilita "Continuar".</summary>
+    public bool AnySaveExists()
+        => SaveManager.SlotExists(1) || SaveManager.SlotExists(2) || SaveManager.SlotExists(3);
+
+    /// <summary>
+    /// Texto de exibição do slot para a UI de seleção. D-14.
+    /// Retorna "--- Vazio ---" se o slot não existir.
+    /// </summary>
+    public string SlotLabel(int slot)
+    {
+        var d = SaveManager.Load(slot);
+        return d is null ? "--- Vazio ---" : $"{d.CharacterName} — {d.RaceName} {d.ClassName}";
+    }
+
+    // ----- Métodos legados (single-file, Phase 3) — mantidos para não quebrar código existente -----
+
+    /// <summary>Serializa CharacterData → CharacterResource → disco (user://character.tres) — D-02.</summary>
+    [Obsolete("Usar SaveCurrentSlot/LoadSlot — sistema multi-slot D-13")]
     public void SaveCharacter()
     {
         if (Character is null) return;
@@ -48,8 +108,8 @@ public partial class GameState : Node
         ResourceSaver.Save(res, "user://character.tres");
     }
 
-    // Carrega CharacterResource do disco → reconverte para CharacterData — D-02
-    // Guard contra arquivo ausente (T-02-13)
+    /// <summary>Carrega CharacterResource do disco → reconverte para CharacterData — D-02. Guard contra arquivo ausente (T-02-13).</summary>
+    [Obsolete("Usar SaveCurrentSlot/LoadSlot — sistema multi-slot D-13")]
     public void LoadCharacter()
     {
         if (!ResourceLoader.Exists("user://character.tres")) return;
