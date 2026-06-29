@@ -458,7 +458,7 @@ public partial class CharacterCreationUI : Control
             CurrentHp = RulesEngine.CalculateMaxHp(c)
         };
 
-        GameState.Instance.SaveCharacter(); // D-20: salvar antes de transicionar
+        GameState.Instance.SaveCurrentSlot(); // D-15/D-20: salvar no slot ativo antes de transicionar
 
         // D-19: tornar HUD visível ao entrar no WorldScene
         UILayer.Instance.SetHudVisible(true);
