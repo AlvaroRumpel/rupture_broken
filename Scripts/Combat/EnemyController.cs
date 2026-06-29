@@ -29,8 +29,9 @@ public partial class EnemyController : CharacterBody2D
         Data = EnemyData.ForTier(Tier);
 
         var sprite = GetNode<Sprite2D>("Sprite2D");
-        // Cor por tier (D-05): Fraco=vermelho claro, Médio=laranja, Forte=vermelho escuro, Chefe=roxo
-        sprite.Texture = PlaceholderAssets.CreateSolidColorTexture(32, 48, GetTierColor(Tier));
+        // Sprite real CC0 (D-02); diferenciação por tier via Modulate (D-03)
+        sprite.Texture = GD.Load<Texture2D>("res://Assets/Sprites/enemy.png");
+        sprite.Modulate = GetTierColor(Tier);
         // Pivot y-sort nos "pés" do sprite 32x48 (Pitfall 3, D-13)
         sprite.Position = new Vector2(0, -24);
 

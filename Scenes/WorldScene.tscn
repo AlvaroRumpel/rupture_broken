@@ -1,10 +1,11 @@
-[gd_scene load_steps=9 format=3 uid="uid://world_scene"]
+[gd_scene load_steps=10 format=3 uid="uid://world_scene"]
 
 [ext_resource type="Script" path="res://Scripts/Character/PlayerController.cs" id="1_player_ctrl"]
 [ext_resource type="TileSet" path="res://Resources/IsoTileSet.tres" id="2_tileset"]
 [ext_resource type="Script" path="res://Scripts/World/WorldScene.cs" id="3_world_scene"]
 [ext_resource type="Script" path="res://Scripts/Combat/EnemyController.cs" id="4_enemy_ctrl"]
 [ext_resource type="Script" path="res://Scripts/World/CampfireInteraction.cs" id="5_campfire"]
+[ext_resource type="Texture2D" uid="uid://d83ab158f19095e4" path="res://Assets/Sprites/campfire.png" id="6_campfire_tex"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(32, 16)
@@ -48,6 +49,10 @@ position_smoothing_speed = 8.0
 [node name="Campfire" type="Node2D" parent="."]
 position = Vector2(-320, 160)
 script = ExtResource("5_campfire")
+
+[node name="Sprite2D" type="Sprite2D" parent="Campfire"]
+texture = ExtResource("6_campfire_tex")
+position = Vector2(0, -16)
 
 [node name="Area2D" type="Area2D" parent="Campfire"]
 

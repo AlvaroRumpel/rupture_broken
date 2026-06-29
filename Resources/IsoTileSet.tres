@@ -1,15 +1,15 @@
 [gd_resource type="TileSet" format=3 uid="uid://dvtgobxusk23q"]
 
-[ext_resource type="Texture2D" uid="uid://rhj8rqpr28sx" path="res://Assets/Sprites/Tiles/tile_piso.png" id="1_hdcce"]
-[ext_resource type="Texture2D" uid="uid://c1i0fo65hboba" path="res://Assets/Sprites/Tiles/tile_parede.png" id="2_7ipv2"]
+[ext_resource type="Texture2D" uid="uid://e7750cabc9df6e84" path="res://Assets/Tiles/iso_floor.png" id="1_floor"]
+[ext_resource type="Texture2D" uid="uid://fa795e4824e6d40c" path="res://Assets/Tiles/iso_wall.png" id="2_wall"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_5yv8b"]
-texture = ExtResource("1_hdcce")
+texture = ExtResource("1_floor")
 texture_region_size = Vector2i(64, 32)
 0:0/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xgk4a"]
-texture = ExtResource("2_7ipv2")
+texture = ExtResource("2_wall")
 texture_region_size = Vector2i(64, 32)
 0:0/0 = 0
 0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(0, -16, -32, 0, 0, 16, 32, 0)

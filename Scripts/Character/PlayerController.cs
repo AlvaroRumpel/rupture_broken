@@ -12,13 +12,14 @@ public partial class PlayerController : CharacterBody2D
     {
         var sprite = GetNode<Sprite2D>("Sprite2D");
 
-        // Cor por raça via PlayerColorMapper (D-11, T-04-06)
+        // Sprite real CC0 (D-02); diferenciação por raça via Modulate (D-03)
+        sprite.Texture = GD.Load<Texture2D>("res://Assets/Sprites/player.png");
         var raceName = GameState.Instance?.Character?.Race?.Name;
         var (r, g, b) = PlayerColorMapper.ColorFor(raceName);
-        sprite.Texture = PlaceholderAssets.CreateSolidColorTexture(32, 32, new Color(r, g, b));
+        sprite.Modulate = new Color(r, g, b);
 
-        // Pivot nos "pés" para y-sort correto (Pitfall 3, D-13)
-        sprite.Position = new Vector2(0, -16);
+        // Pivot nos "pés" para y-sort correto (Pitfall 3, D-13) — sprite 32x48, pivot a -24
+        sprite.Position = new Vector2(0, -24);
 
         if (Camera != null)
         {
