@@ -33,9 +33,11 @@ O sistema Guri funcionando digitalmente: criar personagem (raça + classe + atri
 - [x] Descanso longo (cura total) via interação de fogueira (tecla E) no WorldScene (Validado em Phase 08: demo-jog-vel)
 - [x] Build standalone Windows self-contained (.NET embutido), demo completo de ponta a ponta jogado fora do editor (Validado em Phase 08: demo-jog-vel)
 
+- [x] Descanso curto (1d6 cura) e descanso longo (cura total + reset de usos) implementados — `CombatLogic.RestShort` (botão em combate) e `RulesEngine.RestLong` (fogueira diegética, Validado em Phase 08)
+
 ### Active
 
-- [ ] Descanso curto (1d6 cura) — não implementado; apenas RestLong (cura total) existe em RulesEngine
+(Nenhum requisito ativo — definir escopo do próximo milestone via `/gsd-new-milestone`)
 
 ### Out of Scope
 
@@ -61,6 +63,12 @@ O sistema Guri funcionando digitalmente: criar personagem (raça + classe + atri
 
 **Referências de gameplay:** Baldur's Gate 3, Divinity: Original Sin 2 (escala menor, escopo indie)
 
+**Estado do código pós-v1.0:** ~7.100 linhas C# (Scripts/ + Tests/), 147 testes xUnit verdes, Godot 4.7-stable. Build standalone Windows self-contained funcional (Phase 08-06). Camada de regras (DiceRoller, RulesEngine, CombatLogic, AbilityResolver) é POCO testável sem dependência do editor Godot.
+
+**Débito técnico conhecido:**
+- `Scripts/UI/CombatHUD.cs` e wiring de combate da Phase 5 (`05-04`) ficaram obsoletos após Phase 8 reverter para `CombatScene.tscn` separada (D-26) — código morto não removido, só substituído no fluxo ativo.
+- `.planning/phases/05-sistema-de-combate/05-04-SUMMARY.md` é retroativo (escrito no fechamento da milestone, não na execução original).
+
 ## Constraints
 
 - **Engine**: Godot 4.7 C#/.NET — decisão fechada (migrado de GDScript em Phase 01, D-07)
@@ -72,11 +80,15 @@ O sistema Guri funcionando digitalmente: criar personagem (raça + classe + atri
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Godot 4 como engine | Free/open source, excelente para 2D isométrico, exporta web/desktop, GDScript simples | — Pending |
-| Engine-first (sem história em v1) | Validar que o sistema Guri funciona bem digitalmente antes de investir em conteúdo | — Pending |
-| Mesmo universo do tabletop | Jogadores reconhecem o mundo, lore já existe no vault, incentiva continuidade entre mesa e digital | — Pending |
-| Single player v1 | Simplifica vastamente o scope; multiplayer avaliado após engine estável | — Pending |
-| Pixel art 2D isométrico | Referência visual clara (BG/Divinity), viável para indie, consistente com estética RPG | — Pending |
+| Godot 4 como engine | Free/open source, excelente para 2D isométrico, exporta web/desktop | ✓ Good — build standalone Windows shipado em Phase 8 |
+| C#/.NET em vez de GDScript | Tipagem forte, melhor para lógica de regras complexa (mudado em Phase 1, D-07) | ✓ Good — camada POCO testável sem dependência da engine, 147 testes xUnit verdes |
+| Engine-first (sem história em v1) | Validar que o sistema Guri funciona bem digitalmente antes de investir em conteúdo | ✓ Good — demo completo validou sistema sem custo de conteúdo narrativo |
+| Mesmo universo do tabletop | Jogadores reconhecem o mundo, lore já existe no vault, incentiva continuidade entre mesa e digital | — Pending — sem história em v1, será testado quando narrativa entrar |
+| Single player v1 | Simplifica vastamente o scope; multiplayer avaliado após engine estável | ✓ Good — sem fricção, escopo cumprido |
+| Pixel art 2D isométrico | Referência visual clara (BG/Divinity), viável para indie, consistente com estética RPG | ✓ Good — sprites CC0 64x32 integrados em Phase 8 |
+| Rolagem de dados oculta (D-20/D-23) | Jogador vê outcome (dano flutuante, hit/miss) em vez de números brutos — mais imersivo, estilo BG3 | ✓ Good — invalidou critério antigo de "log de rolagem" do ROADMAP, mantido até o fim |
+| Combate em cena separada (D-26, reverte decisão anterior in-place) | In-place quebrou grid/câmera/arena; CombatScene.tscn dedicada resolveu alinhamento e saída limpa | ✓ Good — corrigiu problema real, mas custou retrabalho (Plan 05-04 ficou obsoleto) |
+| Movimento de combate por alcance (BFS) + highlights | Clica tile alcançável → caminha; mais natural que grid manual | ✓ Good — confirmado em playthrough humano de ponta a ponta |
 
 ## Evolution
 
@@ -96,4 +108,4 @@ Este documento evolui em transições de fase e marcos de milestone.
 4. Atualizar Context com estado atual
 
 ---
-*Last updated: 2026-06-30 — Phase 08 demo-jog-vel complete — Milestone 1 (Demo Jogável) atingido*
+*Last updated: 2026-06-30 — após v1.0 milestone (Demo Jogável) shipado*

@@ -1,23 +1,23 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.0
-milestone_name: milestone
-current_phase: 08
-status: Milestone complete
-last_updated: "2026-06-30T14:24:39.194Z"
+milestone_name: Demo Jogavel
+current_phase: null
+status: v1.0 milestone complete
+last_updated: "2026-06-30T17:41:58.943Z"
 progress:
   total_phases: 8
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 34
-  completed_plans: 33
-  percent: 97
+  completed_plans: 34
+  percent: 100
 ---
 
 # Project State — rupture_broken
 
-**Last updated:** 2026-06-26
-**Current Phase:** 08
-**Milestone:** 1 — Demo Jogável
+**Last updated:** 2026-06-30
+**Current Phase:** none (milestone shipped)
+**Milestone:** v1.0 Demo Jogável — SHIPPED 2026-06-30
 
 ## Status
 
@@ -27,14 +27,21 @@ Phase 2 Personagem        [x] Complete
 Phase 3 Criação UI        [x] Complete
 Phase 4 Mapa Isométrico   [x] Complete
 Phase 5 Combate           [x] Complete
-Phase 6 Habilidades       [ ] Pending
-Phase 7 Inimigos          [ ] Pending
-Phase 8 Demo Jogável      [ ] Pending
+Phase 6 Habilidades       [x] Complete
+Phase 7 Inimigos          [x] Complete
+Phase 8 Demo Jogável      [x] Complete
 ```
+
+## Project Reference
+
+See: .planning/PROJECT.md (updated 2026-06-30)
+
+**Core value:** Sistema Guri funcionando digitalmente — criar personagem, mover no mapa, combater em turnos com d20 + atributo contra Defesa do inimigo.
+**Current focus:** Planejando próximo milestone (`/gsd-new-milestone`)
 
 ## Active Work
 
-Phase 5 completa — CombatScene separada (reverte D-20), movimento por alcance (BFS), highlights diamante isométrico, modo mira no ataque, HUD BG3 (1 ação + Finalizar Turno), 94 testes. Phase 6 Habilidades próxima.
+Milestone v1.0 fechada. 24/24 requirements completos. Archive em `.planning/milestones/v1.0-*`. Próximo passo: `/gsd-new-milestone`.
 
 ## Decisions Log
 

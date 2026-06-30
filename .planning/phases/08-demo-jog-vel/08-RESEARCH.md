@@ -587,22 +587,16 @@ O campo `dotnet/embed_build_outputs=true` é o que embute o runtime .NET no exec
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Tamanho real dos tiles Kenney isométrico vs 64x32 do projeto**
-   - O que sabemos: Kenney usa 128x64px nativo; projeto usa 64x32px.
-   - O que não está claro: O `IsoTileSet.tres` atual aceita redimensionamento por source scale, ou o TileSet inteiro precisa ser reconfigurado?
-   - Recomendação: Executar import teste no Wave de sprites. Se escalar 0.5 funcionar transparentemente, usar. Se não, reconfigurar TileSet para 128x64 e ajustar câmera.
+1. **Tamanho real dos tiles Kenney isométrico vs 64x32 do projeto** — RESOLVED
+   - Decisão: Plan 04 aborda isso diretamente com duas opções: (A) escalar source 0.5 no TileSet (preferido, não muda câmera), (B) reconfigurar TileSet para 128x64 se opção A falhar. O executor testa no Wave de sprites e escolhe a opção viável.
 
-2. **Path do executável Godot 4.7 para CLI export**
-   - O que sabemos: O editor 4.7 está instalado (AppData confirma).
-   - O que não está claro: O caminho exato do `.exe` (não encontrado em Program Files padrão).
-   - Recomendação: O Wave de export deve incluir instrução para o executor localizar o Godot.exe (via `where godot` no PowerShell ou buscando em `%localappdata%`).
+2. **Path do executável Godot 4.7 para CLI export** — RESOLVED
+   - Decisão: Plan 06 Task 1 é um `checkpoint:human-action` — o usuário localiza o Godot.exe e fornece o caminho via resume-signal antes que o executor prossiga. Não há automação possível aqui (Pitfall 3).
 
-3. **`System.Text.Json` vs serialização manual para save**
-   - O que sabemos: .NET 9 inclui `System.Text.Json` — disponível sem NuGet extra.
-   - O que não está claro: Godot FileAccess + `JsonSerializer` funciona sem problemas de threading em Godot 4.7 C#?
-   - Recomendação: Usar `System.Text.Json` — é o padrão .NET moderno. Se houver problemas, fallback para `Newtonsoft.Json` (NuGet).
+3. **`System.Text.Json` vs serialização manual para save** — RESOLVED
+   - Decisão: Plan 01 usa `System.Text.Json` diretamente (`JsonSerializer.Serialize/Deserialize`) no `SaveSerializer` POCO. Godot FileAccess opera na thread principal; `System.Text.Json` não tem restrições de thread em leitura/escrita síncrona. Sem problemas de threading esperados.
 
 ---
 
