@@ -45,10 +45,10 @@ Desvantagem = 2d20, usa pior
 
 ```bash
 # Abrir projeto no editor Godot (Windows)
-"C:\Program Files\Godot_v4.7\Godot.exe" --path "f:\_geral\Projetos\rupture_broken"
+"C:\Users\alvar\Downloads\Godot_v4.7-stable_mono_win64\Godot_v4.7-stable_mono_win64\Godot_v4.7-stable_mono_win64.exe" --path "f:\_geral\Projetos\rupture_broken"
 
 # Rodar projeto headless (CI / sem UI)
-"C:\Program Files\Godot_v4.7\Godot.exe" --path "f:\_geral\Projetos\rupture_broken" --headless
+"C:\Users\alvar\Downloads\Godot_v4.7-stable_mono_win64\Godot_v4.7-stable_mono_win64\Godot_v4.7-stable_mono_win64.exe" --path "f:\_geral\Projetos\rupture_broken" --headless
 
 # Rodar testes xUnit (projeto separado em /Tests/)
 dotnet test Tests/
