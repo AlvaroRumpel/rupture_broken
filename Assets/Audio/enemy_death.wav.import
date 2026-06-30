@@ -1,0 +1,25 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bxcd9dth7p2wl"
+path="res://.godot/imported/enemy_death.wav-xcd9dth7p2wl.sample"
+metadata={
+"vram_texture": false
+}
+
+[deps]
+
+source_file="res://Assets/Audio/enemy_death.wav"
+dest_files=["res://.godot/imported/enemy_death.wav-xcd9dth7p2wl.sample"]
+
+[params]
+
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=0

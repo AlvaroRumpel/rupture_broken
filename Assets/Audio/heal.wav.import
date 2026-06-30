@@ -1,0 +1,25 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://brjm2hel5s4kb"
+path="res://.godot/imported/heal.wav-rjm2hel5s4kb.sample"
+metadata={
+"vram_texture": false
+}
+
+[deps]
+
+source_file="res://Assets/Audio/heal.wav"
+dest_files=["res://.godot/imported/heal.wav-rjm2hel5s4kb.sample"]
+
+[params]
+
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=0

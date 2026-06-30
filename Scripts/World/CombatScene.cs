@@ -108,6 +108,14 @@ public partial class CombatScene : Node2D
         _combat.Connect("TargetingChanged",              Callable.From<bool>(OnTargetingChanged));
         _combat.Connect("CombatEnded",                   Callable.From<bool>(OnCombatEnded));
 
+        // SFX: wire signals do CombatManager para AudioManager (D-20, D-21, Plan 05)
+        _combat.Connect("AttackResolved",
+            Callable.From<Vector2, int, bool, bool, bool, bool>(OnAttackResolved));
+        _combat.Connect(CombatSignals.EnemyHpChanged,
+            Callable.From<int, int, int>(OnEnemyHpChanged));
+        _combat.Connect(CombatSignals.AbilityUsed,
+            Callable.From<string>(OnAbilityUsed));
+
         // Stub: Initialize com lista — body completo implementado na Plan 03
         _combat.Initialize(_tileMap, _player, _enemies);
     }
@@ -231,5 +239,41 @@ public partial class CombatScene : Node2D
     {
         GameState.Instance.Combat.IsInCombat = false;
         SceneManager.Instance.GoTo("res://Scenes/WorldScene.tscn");
+    }
+
+    // -----------------------------------------------------------------------
+    // SFX handlers — wired aos signals do CombatManager (Plan 05, D-20)
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Toca SFX de ataque (swing) + resultado (hit ou miss) em AttackResolved.
+    /// attack.wav sempre toca (representa o swing); hit.wav ou miss.wav em seguida.
+    /// Como AttackResolved é o único ponto disponível sem novo signal, os dois sons
+    /// são enfileirados juntos — pool de 8 garante reprodução simultânea sem corte.
+    /// </summary>
+    private void OnAttackResolved(Vector2 pos, int amount, bool isCrit, bool isMiss, bool isSelfDamage, bool targetIsPlayer)
+    {
+        AudioManager.Play("res://Assets/Audio/attack.wav");
+        AudioManager.Play(isMiss
+            ? "res://Assets/Audio/miss.wav"
+            : "res://Assets/Audio/hit.wav");
+    }
+
+    /// <summary>
+    /// Toca SFX de morte quando o HP de um inimigo chega a 0.
+    /// </summary>
+    private void OnEnemyHpChanged(int index, int hp, int maxHp)
+    {
+        if (hp <= 0)
+            AudioManager.Play("res://Assets/Audio/enemy_death.wav");
+    }
+
+    /// <summary>
+    /// Toca SFX de cura quando a habilidade "Cura Sagrada" (Clérigo) é usada.
+    /// </summary>
+    private void OnAbilityUsed(string abilityName)
+    {
+        if (abilityName == "Cura Sagrada")
+            AudioManager.Play("res://Assets/Audio/heal.wav");
     }
 }
