@@ -25,15 +25,17 @@ O sistema Guri funcionando digitalmente: criar personagem (raça + classe + atri
 - [x] Habilidades de classe no combate: Golpe Poderoso, Ataque Oportunista, Magia Arcana, Cura Sagrada com cooldowns corretos (Validado em Phase 06: habilidades-e-poderes)
 - [x] Poderes raciais no combate: Determinação Humana (1x/descanso longo), Reflexo Élfico, Corpo de Pedra, Fúria Orc com cooldowns corretos (Validado em Phase 06: habilidades-e-poderes)
 - [x] 4 tiers de inimigo (Fraco/Médio/Forte/Chefe) com stats Guri corretos, AI básica de movimento+ataque, combate 1-vs-3 com HUD de iniciativa multi-inimigo (Validado em Phase 07: inimigos-e-ai)
+- [x] Criação de personagem completa (raça/classe/atributos/perícias) integrada ao fluxo MainMenu → SaveSlotScreen → CharacterCreation, testada em playthrough humano de ponta a ponta (Validado em Phase 08: demo-jog-vel)
+- [x] Sistema de dados (d4/d6/d8/d10/d20) confirmado em combate real durante demo completo (Validado em Phase 08: demo-jog-vel — base implementada em Phase 01)
+- [x] Combate turn-based completo: iniciativa, movimento+ação por turno, ataque d20+atributo vs Defesa, HP, condições — confirmado em playthrough humano (Validado em Phase 08: demo-jog-vel — base implementada em Phases 05-07)
+- [x] Vantagem e Desvantagem (2d20, melhor/pior) confirmado em uso real (Validado em Phase 08: demo-jog-vel — base implementada em Phase 01)
+- [x] Críticos (20 natural / 1 natural) confirmado em uso real (Validado em Phase 08: demo-jog-vel — base implementada em Phases 05-06)
+- [x] Descanso longo (cura total) via interação de fogueira (tecla E) no WorldScene (Validado em Phase 08: demo-jog-vel)
+- [x] Build standalone Windows self-contained (.NET embutido), demo completo de ponta a ponta jogado fora do editor (Validado em Phase 08: demo-jog-vel)
 
 ### Active
 
-- [ ] Criação de personagem: escolher raça (Humano/Elfo/Anão/Orc), classe (Guerreiro/Ladino/Mago/Clérigo), distribuir 5 pontos de atributo, selecionar perícias
-- [ ] Sistema de dados: rolagens d4, d6, d8, d10, d20 com resultados visíveis
-- [ ] Combate turn-based: iniciativa (1d20+Agilidade), movimento + ação por turno, ataque (1d20+atributo vs Defesa), HP, condições básicas
-- [ ] Vantagem e Desvantagem: rolar 2d20 e usar melhor/pior
-- [ ] Críticos: 20 natural = crítico, 1 natural = falha crítica
-- [ ] Descanso curto (1d6 cura) e descanso longo (cura total)
+- [ ] Descanso curto (1d6 cura) — não implementado; apenas RestLong (cura total) existe em RulesEngine
 
 ### Out of Scope
 
@@ -94,4 +96,4 @@ Este documento evolui em transições de fase e marcos de milestone.
 4. Atualizar Context com estado atual
 
 ---
-*Last updated: 2026-06-29 — Phase 07 inimigos-e-ai complete*
+*Last updated: 2026-06-30 — Phase 08 demo-jog-vel complete — Milestone 1 (Demo Jogável) atingido*
